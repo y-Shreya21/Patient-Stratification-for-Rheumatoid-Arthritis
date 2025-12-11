@@ -7,7 +7,7 @@
 
 🚀 **Interactive Patient Stratification Pipeline**  
 <br/>
-🔍 Powered by: Python • NumPy • Pandas • Scikit-learn • UMAP • LLM-based embeddings  
+🔍 Powered by: Python • NumPy • Pandas • Scikit-learn • UMAP • CNN-based embeddings  
 <br/>
 📦 Large Files Managed with Git LFS  
 
