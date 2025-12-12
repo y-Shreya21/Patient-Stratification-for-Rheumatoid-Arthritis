@@ -53,7 +53,7 @@ Includes both research mode and interactive demo mode for quick testing.
 
 🧰 Installation
 1️⃣ Clone the repository
-git clone https://github.com/your-username/ra-patient-stratification.git
+git clone https://github.com/y-Shreya21/Patient-Stratification-for-Rheumatoid-Arthritis.git
 cd ra-patient-stratification
 2️⃣ Create and activate a virtual environment
 python -m venv .venv
