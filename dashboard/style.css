@@ -1,0 +1,482 @@
+/* RA Patient Stratification Dashboard Style Sheet */
+
+/* Color system tokens */
+:root {
+    --bg-main: #0B0F19;
+    --bg-header: rgba(15, 23, 42, 0.8);
+    --bg-card: rgba(30, 41, 59, 0.45);
+    --border-color: rgba(255, 255, 255, 0.08);
+    
+    --text-primary: #F1F5F9;
+    --text-secondary: #94A3B8;
+    --text-muted: #64748B;
+    
+    --primary: #6366F1;
+    --primary-light: #818CF8;
+    --primary-glow: rgba(99, 102, 241, 0.25);
+    
+    --success: #10B981;
+    --success-bg: rgba(16, 185, 129, 0.1);
+    --warning: #F59E0B;
+    --danger: #EF4444;
+    
+    --card-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
+    --glass-blur: blur(12px);
+    
+    --font-heading: 'Outfit', sans-serif;
+    --font-body: 'Plus Jakarta Sans', sans-serif;
+}
+
+/* Reset and base styles */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    min-height: 100/vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+}
+
+/* Header style */
+.app-header {
+    background-color: var(--bg-header);
+    backdrop-filter: var(--glass-blur);
+    border-bottom: 1px solid var(--border-color);
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.logo-container {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.logo-container .icon {
+    font-size: 1.8rem;
+}
+
+.logo-container h1 {
+    font-family: var(--font-heading);
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #FFF, #A5B4FC);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.patient-selector-container {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.patient-selector-container label {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.patient-selector-container select {
+    background-color: rgba(15, 23, 42, 0.9);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.5rem 2rem 0.5rem 1rem;
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    appearance: none;
+    background-image: url("data:image/svg+xml;utf8,<svg fill='white' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+}
+
+.patient-selector-container select:focus {
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 2px var(--primary-glow);
+}
+
+/* Dashboard grid layout */
+.dashboard-grid {
+    padding: 2rem;
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 1.5rem;
+    flex-grow: 1;
+    max-width: 1600px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+/* Card basic styling */
+.card {
+    background-color: var(--bg-card);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.5rem;
+    box-shadow: var(--card-shadow);
+    transition: transform 0.3s ease, border-color 0.3s ease;
+}
+
+.card:hover {
+    border-color: rgba(99, 102, 241, 0.2);
+}
+
+.card-title {
+    font-family: var(--font-heading);
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 1.25rem;
+    color: var(--text-secondary);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    padding-bottom: 0.5rem;
+}
+
+/* Column spans for grid items */
+.profile-card {
+    grid-column: span 3;
+}
+
+.severity-card {
+    grid-column: span 5;
+}
+
+.cohort-card {
+    grid-column: span 4;
+}
+
+.explain-card {
+    grid-column: span 4;
+}
+
+.wide-card {
+    grid-column: span 5;
+}
+
+.importance-card {
+    grid-column: span 3;
+}
+
+/* Metrics and Profiles list layouts */
+.metric-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.metric {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.04);
+    padding-bottom: 0.5rem;
+}
+
+.metric:last-child {
+    border-bottom: none;
+}
+
+.metric .label {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.metric .value {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+/* Severity metrics boxes grid */
+.metric-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+}
+
+.metric-box {
+    background-color: rgba(15, 23, 42, 0.3);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1rem 0.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.metric-box .box-val {
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+}
+
+.metric-box .box-label {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.status-active {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(99, 102, 241, 0.02));
+    border-color: rgba(99, 102, 241, 0.3);
+}
+
+.status-active .box-val {
+    color: var(--primary-light);
+}
+
+.highlight-marker .box-val {
+    color: var(--warning);
+}
+
+/* Subtype Badge and characteristics display */
+.subtype-display {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-bottom: 1.5rem;
+    background: rgba(255, 255, 255, 0.02);
+    padding: 1rem;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.subtype-badge {
+    background-color: var(--primary);
+    color: white;
+    font-weight: 700;
+    font-size: 0.75rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.5rem;
+    box-shadow: 0 4px 10px rgba(99, 102, 241, 0.3);
+}
+
+.subtype-display h3 {
+    font-family: var(--font-heading);
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #FFF;
+}
+
+.subtype-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.stat-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.stat-lbl {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.stat-val {
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+/* Explainability styling */
+.explanation-box {
+    height: 250px;
+    overflow-y: auto;
+    padding-right: 0.5rem;
+}
+
+.explanation-box p {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.explanation-box ul {
+    list-style-type: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.explanation-box li {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    padding-left: 1.5rem;
+    position: relative;
+}
+
+.explanation-box li::before {
+    content: "•";
+    color: var(--primary-light);
+    font-size: 1.25rem;
+    position: absolute;
+    left: 0.25rem;
+    top: -0.1rem;
+}
+
+.placeholder-text {
+    color: var(--text-muted) !important;
+    text-align: center;
+    padding-top: 5rem;
+    font-style: italic;
+}
+
+/* Scrollbar customization */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+/* Visualization canvas & buttons layout */
+.chart-controls {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.btn {
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    border-radius: 6px;
+    padding: 0.4rem 1rem;
+    font-size: 0.75rem;
+    font-family: var(--font-body);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+}
+
+.btn-active {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: white;
+}
+
+.btn-active:hover {
+    background-color: var(--primary-light);
+    color: white;
+}
+
+.chart-wrapper {
+    position: relative;
+    height: 250px;
+    width: 100%;
+}
+
+/* Feature importance list bars */
+.importance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    height: 300px;
+    overflow-y: auto;
+    padding-right: 0.25rem;
+}
+
+.importance-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.importance-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+.importance-bar-container {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+    height: 8px;
+    width: 100%;
+    overflow: hidden;
+}
+
+.importance-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), var(--primary-light));
+    border-radius: 4px;
+    width: 0%; /* Populated dynamically */
+    transition: width 1s cubic-bezier(0.1, 0.8, 0.2, 1);
+}
+
+/* Footer layout */
+.app-footer {
+    border-top: 1px solid var(--border-color);
+    text-align: center;
+    padding: 1.5rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    background-color: rgba(15, 23, 42, 0.3);
+}
+
+/* Responsive constraints */
+@media (max-width: 1200px) {
+    .profile-card { grid-column: span 4; }
+    .severity-card { grid-column: span 8; }
+    .cohort-card { grid-column: span 6; }
+    .explain-card { grid-column: span 6; }
+    .wide-card { grid-column: span 7; }
+    .importance-card { grid-column: span 5; }
+}
+
+@media (max-width: 768px) {
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+        padding: 1rem;
+    }
+    .app-header {
+        flex-direction: column;
+        gap: 1rem;
+    }
+    .profile-card, .severity-card, .cohort-card, .explain-card, .wide-card, .importance-card {
+        grid-column: span 12;
+    }
+}

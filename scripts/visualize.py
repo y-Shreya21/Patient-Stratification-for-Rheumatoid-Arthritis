@@ -1,22 +1,28 @@
-"""Script to regenerate diagnostic plots from saved embeddings and clustering results."""
+"""Script to regenerate diagnostic plots from saved clinical outputs."""
 
 import argparse
 import logging
+import os
+import sys
 from pathlib import Path
-import numpy as np
 import pandas as pd
-from scipy.cluster.hierarchy import linkage
-from scipy.spatial.distance import squareform
+import numpy as np
 
-from patient_stratification.config import load_config
-from patient_stratification.data import generate_clinical_data
-from patient_stratification.utils import setup_logging
-import patient_stratification.visualization as viz
+# Add src to path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
+
+from config import load_config
+from preprocessing import ClinicalPreprocessingPipeline
+from feature_engineering import FeatureEngineer
+from utils import setup_logging
+import visualization as viz
+
+logger = logging.getLogger("patient_stratification")
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Regenerate Patient Stratification visualizations from saved outputs."
+        description="Regenerate Patient Stratification visualizations from saved clinical outputs."
     )
     parser.add_argument(
         "--config",
@@ -28,82 +34,75 @@ def main():
 
     config = load_config(args.config)
     output_dir = Path(config["output"]["dir"])
-    figures_dir = output_dir / "figures"
-    embeddings_dir = output_dir / "embeddings"
-    clusters_dir = output_dir / "clusters"
-
     setup_logging(str(output_dir))
-    logger = logging.getLogger("patient_stratification")
+
     logger.info("Starting standalone visualization regeneration...")
 
-    cluster_file = clusters_dir / "patient_clusters_gower.csv"
-    pca_file = embeddings_dir / "patient_embeddings_pca50.npz"
+    raw_file = Path(config["data"]["raw_filepath"])
+    cluster_file = output_dir / "clusters.csv"
 
-    if not cluster_file.exists() or not pca_file.exists():
+    if not raw_file.exists() or not cluster_file.exists():
         logger.error(
-            f"Missing required outputs: {cluster_file} and/or {pca_file}. "
+            f"Missing required outputs: {raw_file} and/or {cluster_file}. "
             "Please execute train.py first."
         )
         return
 
-    logger.info("Loading cluster assignments and PCA patient embeddings...")
+    logger.info("Loading clinical features and cluster assignments...")
+    df_raw = pd.read_csv(raw_file)
     df_clusters = pd.read_csv(cluster_file)
-    tmp_pca = np.load(pca_file)
-    pca_embs = tmp_pca["embeddings"]
-    patient_ids = tmp_pca["patient_ids"].astype(str).tolist()
+    clusters = df_clusters["cluster"].values
 
-    pca_cols = [f"pca_{i}" for i in range(pca_embs.shape[1])]
-    df_pca = pd.DataFrame(pca_embs, columns=pca_cols)
-    df_pca["patient_id"] = patient_ids
+    numerical_cols = [
+        "age", "bmi", "disease_duration_years", "morning_stiffness_minutes", 
+        "pain_score", "tender_joint_count", "swollen_joint_count", "esr", "crp", "das28"
+    ]
+    categorical_cols = [
+        "gender", "smoking_status", "rf_positive", "anti_ccp_positive", 
+        "comorbidities", "medication_history", "previous_treatments", "family_history"
+    ]
 
-    # Merge PCA embeddings and clusters
-    df_all = pd.merge(df_pca, df_clusters, on="patient_id", how="inner")
+    # Preprocess
+    preprocessor = ClinicalPreprocessingPipeline(normalize=True)
+    df_preprocessed = preprocessor.fit_transform(df_raw)
+    
+    # Feature engineering
+    engineer = FeatureEngineer()
+    df_feats = engineer.fit_transform(df_preprocessed)
 
-    # Generate clinical features (reproduce with seed)
-    df_clin = generate_clinical_data(patient_ids, seed=config["seed"])
-    df_all = pd.merge(df_all, df_clin, on="patient_id", how="left")
+    # PCA/UMAP
+    logger.info("Computing 2D projections...")
+    pca_coords = viz.compute_pca_projection(df_preprocessed, numerical_cols, config["seed"])
+    umap_coords = viz.compute_umap_projection(df_preprocessed, numerical_cols, categorical_cols, config["seed"])
 
-    # Load projections if available
-    umap_file = embeddings_dir / "umap_projection.npz"
-    if umap_file.exists():
-        df_all["umap_x"] = np.load(umap_file)["embeddings"][:, 0]
-        df_all["umap_y"] = np.load(umap_file)["embeddings"][:, 1]
-
-    tsne_file = embeddings_dir / "tsne_projection.npz"
-    if tsne_file.exists():
-        df_all["tsne_x"] = np.load(tsne_file)["embeddings"][:, 0]
-        df_all["tsne_y"] = np.load(tsne_file)["embeddings"][:, 1]
-
-    # Reconstruct linkage matrix Z if distance matrix exists
-    gower_file = embeddings_dir / "gower_distance_matrix.npz"
-    if gower_file.exists():
-        D = np.load(gower_file)["distance_matrix"]
-        condensed = squareform(D, checks=False)
-        Z = linkage(condensed, method=config["clustering"]["linkage"])
-
-        logger.info("Regenerating dendrogram plot...")
-        viz.plot_dendrogram(Z, str(figures_dir / "dendrogram.png"))
-
-    logger.info("Regenerating symptom boxplots...")
-    viz.plot_symptom_boxplots(df_all, str(figures_dir / "symptom_boxplots.png"))
-
-    logger.info("Regenerating prevalence and clinical profile heatmaps...")
-    viz.plot_comorbidity_heatmap(
-        df_all, str(figures_dir / "comorbidity_heatmap.png")
+    # Plot
+    logger.info("Generating and saving plots...")
+    viz.plot_scatter_projection(
+        coords=pca_coords,
+        clusters=clusters,
+        title="PCA 2D Projection of Clinical Numeric Space",
+        save_path=str(output_dir / "cluster_visualization.png")
     )
-    viz.plot_clinical_profile_heatmap(
-        df_all, str(figures_dir / "clinical_profile_heatmap.png")
+    
+    viz.plot_scatter_projection(
+        coords=umap_coords,
+        clusters=clusters,
+        title="UMAP 2D Projection of Mixed Clinical Profile",
+        save_path=str(output_dir / "umap_visualization.png")
     )
-    viz.plot_pca_heatmap(df_all, str(figures_dir / "pca_heatmap.png"))
-
-    logger.info("Regenerating projections and radar profiles...")
-    viz.plot_umap(df_all, str(figures_dir / "umap_projection.png"))
-    viz.plot_tsne(df_all, str(figures_dir / "tsne_projection.png"))
-    viz.plot_radar(
-        df_all, str(figures_dir / "radar_symptom_profiles.png")
+    
+    df_feats_for_imp = df_feats.drop(columns=["patient_id", "comorbidities", "medication_history", "previous_treatments"], errors="ignore")
+    viz.plot_unsupervised_feature_importance(
+        df_preprocessed=df_feats_for_imp,
+        clusters=clusters,
+        feature_cols=list(df_feats_for_imp.columns),
+        save_path=str(output_dir / "feature_importance.png"),
+        seed=config["seed"]
     )
+    
+    viz.plot_cluster_distributions(clusters, str(output_dir / "cohort_distribution.png"))
 
-    logger.info(f"All visualizations regenerated inside {figures_dir}.")
+    logger.info(f"All visualizations regenerated inside {output_dir}.")
 
 
 if __name__ == "__main__":

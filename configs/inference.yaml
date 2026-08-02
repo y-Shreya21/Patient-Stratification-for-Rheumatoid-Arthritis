@@ -1,23 +1,30 @@
-# Inference configuration for patient cluster assignment
+# Inference configuration for clinical patient stratification assignment
 
 seed: 42
 device: cpu
 
-# Path to the training pipeline output directory containing Gower distance files and PCA weights
+# Path to the training pipeline output directory
 output_dir: outputs
 
-# Clinical and imaging profile for the patient to assign
+# Clinical profile for the patient to assign
 patient:
   id: patient_new_001
-  # List of image files or paths relative to the project directory
-  images: []
   clinical:
-    pain_level: 6.2
-    stiffness: 5.8
-    fatigue: 4.5
-    disease_duration_years: 3.0
-    htn: 1
-    diabetes: 0
-    obesity: 1
-    depression: 0
-    smoker: 0
+    age: 54
+    gender: "Female"
+    bmi: 26.2
+    smoking_status: "Never"
+    disease_duration_years: 5.2
+    morning_stiffness_minutes: 120
+    pain_score: 7.5
+    tender_joint_count: 16
+    swollen_joint_count: 14
+    esr: 65
+    crp: 45.0
+    das28: 6.8
+    rf_positive: "Positive"
+    anti_ccp_positive: "Positive"
+    comorbidities: "Hypertension, Osteoporosis"
+    medication_history: "Adalimumab + MTX"
+    previous_treatments: "Methotrexate"
+    family_history: "Yes"

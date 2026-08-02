@@ -1,23 +1,28 @@
-"""Script to run inference (cluster assignment) on new patient profiles."""
+"""Script to run inference and explain patient cluster assignments."""
 
 import argparse
 import logging
 import os
-import pickle
+import sys
 from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
 
-from patient_stratification.data import resolve_path
-from patient_stratification.embeddings import build_model, extract_batch_feats
-from patient_stratification.preprocessing import get_image_transform
-from patient_stratification.utils import get_device
+# Add src to path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
+
+from explainability import explain_patient_assignment
+from profiling import profile_cohort_clusters
+from evaluation import gower_distance_matrix
+
+logger = logging.getLogger("patient_stratification_inference")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Infer cluster assignment for a new patient profile."
+        description="Infer cluster assignment and explain stratification for a new patient profile."
     )
     parser.add_argument(
         "--config",
@@ -27,9 +32,8 @@ def main():
     )
     args = parser.parse_args()
 
-    # Load inference config
     if not os.path.exists(args.config):
-        print(f"Error: Inference configuration file not found at {args.config}")
+        logger.error(f"Inference config not found at {args.config}")
         return
 
     with open(args.config, "r", encoding="utf-8") as f:
@@ -38,155 +42,91 @@ def main():
     output_dir = Path(inf_config.get("output_dir", "outputs"))
     patient_info = inf_config.get("patient", {})
     patient_id = patient_info.get("id", "new_patient")
+    patient_clinical = patient_info.get("clinical", {})
 
-    # Set up basic logging
-    logger = logging.getLogger("patient_stratification_inference")
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    )
-    logger.info(f"Running inference for patient: {patient_id}")
+    logger.info(f"Running clinical stratification inference for patient: {patient_id}")
 
-    # Load trained patient data
-    train_data_path = Path("data/processed/multimodal_patient_data.csv")
-    cluster_path = output_dir / "clusters" / "patient_clusters_gower.csv"
+    # Load cohort data
+    raw_cohort_path = Path("data/raw/clinical_data.csv")
+    cluster_path = output_dir / "clusters.csv"
 
-    if not train_data_path.exists() or not cluster_path.exists():
+    if not raw_cohort_path.exists() or not cluster_path.exists():
         logger.error(
-            "Training data or cluster mappings not found. Please run the training pipeline first."
+            "Training cohort or cluster mappings not found. Please run scripts/train.py first."
         )
         return
 
-    df_train_all = pd.read_csv(train_data_path)
+    df_cohort = pd.read_csv(raw_cohort_path)
     df_clusters = pd.read_csv(cluster_path)
+    clusters = df_clusters["cluster"].values
 
-    if "cluster" not in df_train_all.columns:
-        df_train_all = pd.merge(
-            df_train_all, df_clusters, on="patient_id", how="inner"
-        )
-
-    # 1. Process images (dynamically detect PCA dimensions from training data)
-    pca_cols = [c for c in df_train_all.columns if c.startswith("pca_")]
-    pca_dim = len(pca_cols)
-    pca_features = np.zeros(pca_dim)
-
-    image_paths = patient_info.get("images", [])
-    if image_paths:
-        logger.info(
-            f"Loading and extracting image embeddings for {len(image_paths)} images..."
-        )
-        device = get_device(inf_config.get("device", "cpu"))
-        model = build_model(device)
-        transform = get_image_transform()
-
-        img_embs = []
-        for p in image_paths:
-            try:
-                from PIL import Image
-
-                img = Image.open(p).convert("RGB")
-                img_tensor = transform(img).unsqueeze(0)
-                emb = extract_batch_feats(model, img_tensor, device)
-                img_embs.append(emb[0])
-            except Exception as e:
-                logger.warning(
-                    f"Failed to extract features for image path {p}: {e}"
-                )
-
-        if img_embs:
-            patient_emb = np.mean(img_embs, axis=0)  # [1024]
-            pca_model_path = output_dir / "models" / "pca_model.pkl"
-            if pca_model_path.exists():
-                with open(pca_model_path, "rb") as f:
-                    pca = pickle.load(f)
-                pca_features = pca.transform(patient_emb.reshape(1, -1))[0]
-                logger.info(
-                    "Successfully projected image embeddings into PCA space."
-                )
-            else:
-                logger.warning(
-                    "PCA model not found in outputs/models. Using zeros for PCA features."
-                )
-    else:
-        logger.info(
-            "No images provided. PCA image features defaulted to zero."
-        )
-
-    # 2. Reconstruct features vector
-    new_patient_features = {}
-    for i, c in enumerate(pca_cols):
-        new_patient_features[c] = pca_features[i]
-
-    clinical_info = patient_info.get("clinical", {})
-    new_patient_features.update(clinical_info)
-
-    # 3. Compute Gower distance to each patient in training cohort
-    logger.info("Computing Gower distances to training cohort...")
-    numeric_cols = pca_cols + [
-        "pain_level",
-        "stiffness",
-        "fatigue",
-        "disease_duration_years",
-    ]
-    binary_cols = ["htn", "diabetes", "obesity", "depression", "smoker"]
-
-    # Calculate numeric feature ranges for scaling
-    ranges = {}
-    for c in numeric_cols:
-        col_min = df_train_all[c].min()
-        col_max = df_train_all[c].max()
-        col_range = col_max - col_min
-        ranges[c] = col_range if col_range > 0 else 1.0
-
-    distances = []
-    for _, row in df_train_all.iterrows():
-        # Numeric contribution (scaled Manhattan distance)
-        num_diff = 0.0
-        for c in numeric_cols:
-            num_diff += abs(new_patient_features[c] - row[c]) / ranges[c]
-        d_num = num_diff / len(numeric_cols)
-
-        # Binary contribution (Hamming distance)
-        bin_diff = 0.0
-        for c in binary_cols:
-            bin_diff += (
-                1.0 if float(new_patient_features[c]) != float(row[c]) else 0.0
-            )
-        d_bin = bin_diff / len(binary_cols)
-
-        # Simple average across numeric and binary categories
-        dist = (d_num + d_bin) / 2.0
-        distances.append(dist)
-
-    df_train_all["distance_to_new"] = distances
-
-    # Compute average distance to each cluster
-    cluster_distances = df_train_all.groupby("cluster")[
-        "distance_to_new"
-    ].mean()
-    logger.info(
-        f"Mean distance to training clusters:\n{cluster_distances.to_string()}"
-    )
-
-    assigned_cluster = int(cluster_distances.idxmin())
-    logger.info(
-        f"Assigned Patient {patient_id} -> Cluster {assigned_cluster} (minimum mean Gower distance)"
-    )
-
-    # Save predictions
+    # 1. Calculate Gower distance to the cohort
+    # We append the new patient to the cohort, compute Gower distance, and read the distances
+    df_new_patient = pd.DataFrame([patient_clinical])
+    df_new_patient["patient_id"] = patient_id
+    
+    # Reorder columns to match
+    cols = [c for c in df_cohort.columns if c in df_new_patient.columns]
+    df_new_patient = df_new_patient[cols]
+    
+    # Concatenate
+    df_combined = pd.concat([df_cohort[cols], df_new_patient], ignore_index=True)
+    
+    feature_types = {
+        "age": "numeric", "bmi": "numeric", "disease_duration_years": "numeric",
+        "morning_stiffness_minutes": "numeric", "pain_score": "numeric",
+        "tender_joint_count": "numeric", "swollen_joint_count": "numeric",
+        "esr": "numeric", "crp": "numeric", "das28": "numeric",
+        "gender": "categorical", "smoking_status": "categorical",
+        "rf_positive": "binary", "anti_ccp_positive": "binary",
+        "comorbidities": "categorical", "medication_history": "categorical",
+        "previous_treatments": "categorical", "family_history": "binary"
+    }
+    
+    logger.info("Computing Gower distances of the new patient against training cohort...")
+    D = gower_distance_matrix(df_combined, feature_types)
+    
+    # Distance from new patient (last row) to all cohort members
+    distances_to_cohort = D[-1, :-1]
+    
+    # Compute average Gower distance per cluster
+    df_dist = pd.DataFrame({
+        "cluster": clusters,
+        "distance": distances_to_cohort
+    })
+    mean_cluster_distances = df_dist.groupby("cluster")["distance"].mean()
+    logger.info(f"Mean Gower distance to each cluster:\n{mean_cluster_distances.to_string()}")
+    
+    assigned_cluster = int(mean_cluster_distances.idxmin())
+    
+    # 2. Generate explanation
+    # Create cluster summaries using existing cohort
+    summaries = profile_cohort_clusters(df_cohort, clusters)
+    
+    # Append the new patient with its predicted cluster to df_cohort for explaining
+    df_cohort_with_new = pd.concat([df_cohort, df_new_patient], ignore_index=True)
+    new_clusters = np.append(clusters, assigned_cluster)
+    
+    explanation = explain_patient_assignment(patient_id, df_cohort_with_new, new_clusters, summaries)
+    
+    logger.info("\n==================================================")
+    logger.info(explanation["explanation_text"])
+    logger.info("==================================================")
+    
+    # Save output predictions
     pred_dir = output_dir / "predictions"
     pred_dir.mkdir(parents=True, exist_ok=True)
     pred_file = pred_dir / f"prediction_{patient_id}.csv"
-
+    
     results = {
         "patient_id": [patient_id],
         "assigned_cluster": [assigned_cluster],
     }
-    for c in cluster_distances.index:
-        results[f"mean_dist_cluster_{c}"] = [float(cluster_distances[c])]
-
+    for c in mean_cluster_distances.index:
+        results[f"mean_dist_cluster_{c}"] = [float(mean_cluster_distances[c])]
+        
     pd.DataFrame(results).to_csv(pred_file, index=False)
-    logger.info(f"Predictions saved to {pred_file}")
+    logger.info(f"Predictions successfully saved to {pred_file}")
 
 
 if __name__ == "__main__":

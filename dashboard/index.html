@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RA Patient Stratification & Phenotyping Platform</title>
+    <meta name="description" content="Interactive clinical research dashboard for Rheumatoid Arthritis patient phenotyping, mixed data clustering (K-Prototypes), and machine learning diagnostics.">
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts for premium typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN for interactive scatter plots -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <header class="app-header">
+        <div class="logo-container">
+            <span class="icon">🧬</span>
+            <h1>Rheumatoid Arthritis Patient Stratification</h1>
+        </div>
+        <div class="patient-selector-container">
+            <label for="patient-select" id="lbl-patient-select">Select Patient:</label>
+            <select id="patient-select">
+                <option value="" disabled selected>Loading patients...</option>
+            </select>
+        </div>
+    </header>
+
+    <main class="dashboard-grid">
+        <!-- Panel 1: Patient demographics summary -->
+        <section class="card profile-card" aria-labelledby="profile-title">
+            <h2 id="profile-title" class="card-title">👤 Patient Profile</h2>
+            <div class="metric-group">
+                <div class="metric">
+                    <span class="label">Patient ID</span>
+                    <span class="value" id="val-pid">-</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Age</span>
+                    <span class="value" id="val-age">-</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Gender</span>
+                    <span class="value" id="val-gender">-</span>
+                </div>
+                <div class="metric">
+                    <span class="label">BMI</span>
+                    <span class="value" id="val-bmi">-</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Smoking Status</span>
+                    <span class="value" id="val-smoke">-</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Family History</span>
+                    <span class="value" id="val-family">-</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Panel 2: Disease Severity and Labs -->
+        <section class="card severity-card" aria-labelledby="severity-title">
+            <h2 id="severity-title" class="card-title">🧪 Severity & Lab Markers</h2>
+            <div class="metric-grid">
+                <div class="metric-box status-active">
+                    <span class="box-val" id="val-das28">-</span>
+                    <span class="box-label">DAS28 Activity</span>
+                </div>
+                <div class="metric-box">
+                    <span class="box-val" id="val-pain">-</span>
+                    <span class="box-label">Pain Score (0-10)</span>
+                </div>
+                <div class="metric-box">
+                    <span class="box-val" id="val-stiffness">-</span>
+                    <span class="box-label">Stiffness (min)</span>
+                </div>
+                <div class="metric-box">
+                    <span class="box-val" id="val-joints">-</span>
+                    <span class="box-label">Tender/Swollen Joints</span>
+                </div>
+                <div class="metric-box highlight-marker">
+                    <span class="box-val" id="val-esr">-</span>
+                    <span class="box-label">ESR (mm/hr)</span>
+                </div>
+                <div class="metric-box highlight-marker">
+                    <span class="box-val" id="val-crp">-</span>
+                    <span class="box-label">CRP (mg/L)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Panel 3: Stratification Subtype Mapping -->
+        <section class="card cohort-card" aria-labelledby="cohort-title">
+            <h2 id="cohort-title" class="card-title">🎯 Subtype Assignment</h2>
+            <div class="subtype-display">
+                <div class="subtype-badge" id="val-subtype-badge">Cluster -</div>
+                <h3 id="val-subtype-label">Clinical Phenotype Subtype</h3>
+            </div>
+            <div class="subtype-stats">
+                <div class="stat-item">
+                    <span class="stat-lbl">Subtype Cohort Size</span>
+                    <span class="stat-val" id="val-cohort-size">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-lbl">Serological Profiles</span>
+                    <span class="stat-val" id="val-serology">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-lbl">Common Medication</span>
+                    <span class="stat-val" id="val-medication">-</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Panel 4: Explainability details -->
+        <section class="card explain-card" aria-labelledby="explain-title">
+            <h2 id="explain-title" class="card-title">💡 Clinical Stratification Rationale</h2>
+            <div class="explanation-box" id="explanation-container">
+                <p class="placeholder-text">Please select a patient to view cluster assignment explanation.</p>
+            </div>
+        </section>
+
+        <!-- Panel 5: Projections & Visualizations -->
+        <section class="card chart-card wide-card" aria-labelledby="chart-title">
+            <h2 id="chart-title" class="card-title">📉 2D Visual Projections & Phenotypes</h2>
+            <div class="chart-controls">
+                <button class="btn btn-active" id="btn-umap">UMAP (Mixed Profile)</button>
+                <button class="btn" id="btn-pca">PCA (Numeric Space)</button>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="projection-chart"></canvas>
+            </div>
+        </section>
+
+        <!-- Panel 6: Feature Importances -->
+        <section class="card importance-card" aria-labelledby="importance-title">
+            <h2 id="importance-title" class="card-title">🔑 Stratification Feature Drivers</h2>
+            <div class="importance-list" id="importance-container">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </section>
+    </main>
+
+    <footer class="app-footer">
+        <p>&copy; 2026 Rheumatoid Arthritis Patient Stratification Project. Built for healthcare clinical decision support.</p>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>

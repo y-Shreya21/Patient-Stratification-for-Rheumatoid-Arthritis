@@ -4,38 +4,24 @@ seed: 42
 device: cpu
 
 data:
-  mura_root: "data/raw/MURA-v1.1"
-  train_csv: "train_image_paths.csv"
-  valid_csv: "valid_image_paths.csv"
+  raw_filepath: "data/raw/clinical_data.csv"
   processed_dir: "data/processed"
   generate_mock_data: true
-  mock_patients: 10
-  mock_images_per_patient: 2
+  mock_patients: 500
 
 preprocessing:
-  image_size: 224
-  mean: [0.485, 0.456, 0.406]
-  std: [0.229, 0.224, 0.225]
-
-embedding:
-  model_name: densenet121
-  pretrained: true
-  batch_size: 16
-  extract_from_scratch: false
-
-dimensionality:
-  pca_components: 50
-  umap_neighbors: 5
-  umap_min_dist: 0.1
-  umap_metric: euclidean
-  tsne_perplexity: 5
+  normalize: true
+  impute_missing: "median"
 
 clustering:
-  algorithm: hierarchical
-  linkage: average
+  algorithm: kprototypes
   n_clusters: 4
+  max_iter: 100
+  n_init: 5
+  gamma: null
+
+visualization:
+  use_umap: true
 
 output:
   dir: outputs
-  save_plots: true
-  save_embeddings: true
