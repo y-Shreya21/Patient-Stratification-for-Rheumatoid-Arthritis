@@ -1,215 +1,168 @@
-# Patient Stratification for Rheumatoid Arthritis using Multimodal Embeddings
+# Clinical Patient Stratification for Rheumatoid Arthritis
 
-A production-quality machine learning repository for generating deep joint image embeddings, merging clinical comorbidity features, and performing hierarchical patient subgroup clustering using the Gower distance metric.
+A research-grade, clinically interpretable machine learning platform to stratify Rheumatoid Arthritis (RA) patients using mixed clinical, demographic, laboratory, and history features. 
 
----
-
-## 📖 Project Overview
-
-Rheumatoid Arthritis (RA) is a chronic inflammatory disorder characterized by heterogeneous joint pathology and variable systemic progression. Identifying distinct patient phenotypes (subgroups) is critical to support precision medical decisions.
-
-This project implements a fully reproducible, modular pipeline to stratify patients using:
-1. **Imaging Modality**: Deep features extracted from joint images (ultrasound/x-ray) using a pre-trained **DenseNet121** model.
-2. **Clinical Modality**: Numerical symptom scores (pain, stiffness, fatigue, disease duration) and binary comorbidity indicators (hypertension, diabetes, obesity, depression, smoking).
-
-Patients are stratified by computing a multimodal distance matrix via the **Gower distance metric** (which handles mixed data types) followed by **Agglomerative Hierarchical Clustering**.
+This platform leverages the **K-Prototypes clustering algorithm** to segment mixed-data patient profiles and discover clinically meaningful phenotypes to support precision disease management.
 
 ---
 
-## 📐 Architecture & Workflow
+## 🩺 Clinical Motivation
 
-The architecture is divided into clear modular stages. The diagram below illustrates the patient stratification workflow:
+Rheumatoid Arthritis is a highly heterogeneous autoimmune disorder. Patients present with widely varying degrees of active joint inflammation, systemic inflammatory burden, serological positivity, and multi-morbidity profiles. 
+
+Grouping patients into distinct clinical phenotypes (subtypes) helps healthcare providers:
+- Understand different disease trajectories.
+- Personalize therapeutic regimens (e.g., matching patients to specific DMARDS or biologics).
+- Anticipate multi-morbidity complications (e.g., cardiovascular risks in older cohorts).
+- Predict therapeutic response rates.
+
+---
+
+## 📊 Dataset & Feature Descriptions
+
+The patient clinical profile is built using 19 variables categorized across multiple medical dimensions:
+
+| Category | Feature Name | Data Type | Description / Range |
+| :--- | :--- | :--- | :--- |
+| **Demographics** | `age` | Numeric | Patient age in years (18–90) |
+| | `gender` | Categorical | Male or Female |
+| | `bmi` | Numeric | Body Mass Index (15.0–50.0) |
+| | `smoking_status` | Categorical | Never, Former, or Current smoker |
+| **Disease Info** | `disease_duration_years` | Numeric | Time since diagnosis (0.1–40 years) |
+| | `morning_stiffness_minutes` | Numeric | Duration of morning joint stiffness (0–480 min) |
+| | `pain_score` | Numeric | Patient-reported joint pain on visual analog scale (0–10) |
+| | `das28` | Numeric | Disease Activity Score calculated across 28 joints (1.0–9.5) |
+| **Joints** | `tender_joint_count` | Numeric | Active tender joint count (0–28) |
+| | `swollen_joint_count` | Numeric | Active swollen joint count (0–28) |
+| **Lab Markers** | `esr` | Numeric | Erythrocyte Sedimentation Rate (1–120 mm/hr) |
+| | `crp` | Numeric | C-Reactive Protein level (0.1–150 mg/L) |
+| **Serological** | `rf_positive` | Binary | Rheumatoid Factor status (Positive / Negative) |
+| | `anti_ccp_positive` | Binary | Anti-Cyclic Citrullinated Peptide status (Positive / Negative) |
+| **History** | `comorbidities` | Categorical | List of current conditions (e.g. Hypertension, Diabetes, Obesity) |
+| | `medication_history` | Categorical | History of RA drug treatments (e.g. Methotrexate, Biologics) |
+| | `previous_treatments` | Categorical | Previous DMARDs/biologics tried |
+| | `family_history` | Binary | Family history of autoimmune disease (Yes / No) |
+
+---
+
+## ⚙️ Data Preprocessing Pipeline
+
+The modular preprocessing pipeline ([src/preprocessing.py](src/preprocessing.py)) transforms raw clinical observations into a clean feature matrix:
+1. **Validation**: Enforces strict clinical ranges (e.g., clipping joint counts to `[0, 28]` and pain scores to `[0.0, 10.0]`).
+2. **Imputation**: Handles missing observations using median values for numerical columns and mode (most frequent) values for categorical columns.
+3. **Outlier Mitigation**: Detects numerical outliers using the Interquartile Range (IQR) method and winsorizes (clips) them to `[Q1 - 1.5*IQR, Q3 + 1.5*IQR]` bounds.
+4. **Categorical Encoding**: Label encodes categorical variables into structural values.
+5. **Normalization**: Scales numerical variables into the `[0, 1]` range using a `MinMaxScaler` to ensure distance metrics are not dominated by features with large physical units (like ESR).
+
+---
+
+## 🧬 Clustering & Evaluation Methodology
+
+### Mixed-Data Clustering (K-Prototypes)
+Since patient profiles contain a mixture of numerical variables (joint counts, lab results) and categorical variables (gender, comorbidities), standard K-Means is mathematically invalid. We utilize the **K-Prototypes algorithm** which combines:
+- **Euclidean Distance** for numerical feature similarity.
+- **Matching Dissimilarity** for categorical feature similarity.
+
+### Evaluation Metrics
+We compute three complementary metrics to evaluate clustering quality:
+1. **Gower Silhouette Score**: Computes the Silhouette coefficient using the mixed-data Gower distance matrix, evaluating combined partitioning.
+2. **Davies-Bouldin Index**: Measures the ratio of within-cluster distances to between-cluster distances on numerical representations (lower is better).
+3. **Calinski-Harabasz Score**: Measures variance ratio (ratio of the sum of between-clusters dispersion and within-cluster dispersion; higher is better).
+
+---
+
+## 🔍 Interpretation of Patient Subtypes
+
+Our default pipeline segments the cohort into 4 distinct clinical phenotypes:
 
 ```mermaid
-flowchart TD
-    A[Raw Image Paths & Metadata] --> B[DenseNet121 Feature Extractor]
-    B --> C[Image-Level Embeddings - 1024-dim]
-    C --> D[Patient-Level Mean Pooling]
-    D --> E[PCA Dimensionality Reduction - 50-dim]
-    
-    F[Clinical Symptoms & Comorbidities] --> G[Merge Cohort Features]
-    E --> G
-    
-    G --> H[Gower Distance Matrix Computation]
-    H --> I[Hierarchical Agglomerative Clustering]
-    I --> J[Patient Subgroups & Profiles]
-    I --> K[UMAP & t-SNE Projections]
-    I --> L[Diagnostic & Symptom Profile Plots]
+classDiagram
+    class Subtype1["Cluster 1: Severe Active Inflammatory"] {
+        Age: ~55 years
+        ESR: High (>60 mm/hr)
+        Serology: 90%+ RF/Anti-CCP Positive
+        Treatment: MTX + Biologics
+        Clinical Profile: High systemic inflammatory burden, severe pain, aggressive disease activity.
+    }
+    class Subtype2["Cluster 2: Mild Early Seronegative"] {
+        Age: ~42 years
+        ESR: Low (<20 mm/hr)
+        Serology: <15% RF Positive
+        Treatment: MTX Solo
+        Clinical Profile: Mild early-stage disease with low inflammatory markers and low serology rates.
+    }
+    class Subtype3["Cluster 3: Older Comorbid Cohort"] {
+        Age: ~68 years
+        ESR: Moderate (~32 mm/hr)
+        Serology: Mixed (~60% Positive)
+        Comorbidities: Hypertension, Diabetes, Obesity
+        Clinical Profile: Moderate joint disease complicated by high metabolic and cardiovascular risks.
+    }
+    class Subtype4["Cluster 4: Long-standing Structural"] {
+        Age: ~62 years
+        ESR: Low/Moderate (~24 mm/hr)
+        Duration: ~18 years
+        Symptom: Pain driven by joint damage
+        Clinical Profile: Established long-term disease with joint damage but low systemic active inflammation.
+    }
 ```
 
 ---
 
-## 🗂 Project Folder Structure
+## 🚀 Execution Instructions
 
-```text
-Patient-Stratification-for-Rheumatoid-Arthritis/
-├── src/
-│   └── patient_stratification/      # Main package source
-│       ├── __init__.py
-│       ├── data.py                 # PyTorch datasets & clinical data generation
-│       ├── preprocessing.py         # Image transforms & scale helpers
-│       ├── embeddings.py            # CNN feature extractor & aggregation
-│       ├── dimensionality.py        # PCA, UMAP, and t-SNE
-│       ├── clustering.py            # Gower distance & Agglomerative clustering
-│       ├── visualization.py         # Matplotlib/Seaborn diagnostic plotters
-│       ├── evaluation.py            # Silhouette scores & cluster profiling
-│       ├── pipeline.py              # Main orchestrator pipeline
-│       ├── utils.py                 # Seeds, loggers, and device resolvers
-│       └── config.py                # Configuration loader & validator
-│
-├── configs/                         # YAML config files
-│   ├── default.yaml
-│   ├── training.yaml
-│   └── inference.yaml
-│
-├── notebooks/                       # Refactored Jupyter notebooks (demonstration only)
-│   ├── embedding.ipynb
-│   ├── features.ipynb
-│   └── exploratory_analysis.ipynb
-│
-├── scripts/                         # Command Line Runner scripts
-│   ├── train.py
-│   ├── infer.py
-│   └── visualize.py
-│
-├── data/                            # Raw and processed datasets (ignored by git)
-│   ├── raw/
-│   └── processed/
-│
-├── outputs/                         # Output artifacts and figures (ignored by git)
-│   ├── models/                      # Saved PCA model weights
-│   ├── clusters/                    # Cluster assignment files
-│   ├── figures/                     # Diagnostic visual charts
-│   ├── logs/                        # Executions log file
-│   └── predictions/                 # Inference outputs
-│
-├── tests/                           # Unit test suite
-│   ├── __init__.py
-│   ├── test_config.py
-│   ├── test_preprocessing.py
-│   ├── test_embeddings.py
-│   ├── test_clustering.py
-│   └── test_utils.py
-│
-├── requirements.txt                 # Flat package dependencies
-├── pyproject.toml                   # Modern PEP 517 build config
-├── LICENSE                          # MIT License
-└── .gitignore                       # Git ignore filters
-```
+### 1. Installation
 
----
-
-## ⚙️ Configuration System
-
-All scripts load arguments from YAML files. The default configuration file is located at [configs/default.yaml](configs/default.yaml).
-
-Key configuration parameters:
-- `seed`: Integer to enforce reproducible outputs (applied to NumPy, PyTorch, Python random).
-- `device`: Device to run extraction (`cpu`, `cuda`, or `mps` for Apple Silicon).
-- `data.generate_mock_data`: Automatically creates a small mock dataset in `data/raw/` if the full joint image database is missing.
-- `embedding.extract_from_scratch`: If set to `false`, the pipeline bypasses expensive image feature extraction if pre-calculated patient PCA embeddings already exist.
-
----
-
-## 🚀 Getting Started
-
-### 1. Prerequisites & Installation
-
-Create a virtual environment, activate it, and install the repository in editable mode:
+Create a virtual environment, activate it, and install in editable mode:
 
 ```bash
-# Clone the repository
-git clone https://github.com/y-Shreya21/Patient-Stratification-for-Rheumatoid-Arthritis.git
-cd Patient-Stratification-for-Rheumatoid-Arthritis
-
-# Create and activate environment
+# Setup environment
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Install package in editable mode with development testing tools
+# Install with development test suites
 pip install -e .
 ```
 
-### 2. Running Unit Tests
+### 2. Run the End-to-End Pipeline
 
-Run the complete test suite using `pytest`:
-
-```bash
-pytest tests/
-```
-
----
-
-## 💻 CLI Usage & Examples
-
-### 1. Execute Training Pipeline
-
-Run the end-to-end stratification pipeline (preprocesses, extracts, merges, clusters, evaluates, and plots):
+Execute the training script. If no raw data is found, a realistic synthetic cohort of 500 patients is automatically generated:
 
 ```bash
 python scripts/train.py --config configs/default.yaml
 ```
 
-**Optional CLI Flags:**
-- `--device cpu` : Run extraction on CPU.
-- `--seed 42` : Force reproducible seed.
-- `--save-plots` : Save Matplotlib figures.
-- `--no-save-plots` : Suppress plotting.
+This generates all outputs under the `outputs/` folder, including the visual plots, evaluation scores, and the consolidated dashboard JSON.
 
-### 2. Standalone Visualization Regeneration
+### 3. Launch the Interactive Web Dashboard
 
-Regenerate plots and embeddings directly from previously saved outputs without running the training model:
+To launch the interactive dashboard locally, execute:
 
 ```bash
-python scripts/visualize.py --config configs/default.yaml
+python scripts/app.py
 ```
 
-### 3. Patient Stratification Inference
-
-To assign a new patient profile (image paths + clinical observations) to one of the trained clusters, configure the patient parameters in [configs/inference.yaml](configs/inference.yaml) and run:
-
-```bash
-python scripts/infer.py --config configs/inference.yaml
-```
+Open **`http://localhost:8000/dashboard/index.html`** in your browser.
 
 ---
 
-## 📊 Outputs & Example Results
+## 🎮 Web Dashboard Interface
 
-Running the pipeline successfully creates the following artifacts in `outputs/`:
-
-* **`outputs/clusters/patient_clusters_gower.csv`**: CSV mapping each `patient_id` to its assigned `cluster` integer.
-* **`outputs/evaluation.json`**: Evaluates clustering consistency:
-  ```json
-  {
-      "silhouette_score": 0.4072,
-      "cluster_sizes": {
-          "1": 4,
-          "2": 2,
-          "3": 3,
-          "4": 1
-      }
-  }
-  ```
-* **`outputs/models/pca_model.pkl`**: Saved scikit-learn PCA projection matrix.
-* **`outputs/logs/pipeline.log`**: Complete execution traces.
-* **`outputs/figures/`**: Diagnostic plots illustrating cluster features:
-  - `dendrogram.png`: Hierarchical tree structure.
-  - `symptom_boxplots.png`: Pain, stiffness, and fatigue levels per cluster.
-  - `comorbidity_heatmap.png`: Heatmap showing comorbidity prevalences.
-  - `umap_projection.png` / `tsne_projection.png`: 2D projections of multimodal embeddings.
-  - `radar_symptom_profiles.png`: Radar plot showing clinical characteristics of each phenotype group.
+The interactive dashboard (built with HTML5, CSS, and Chart.js) features:
+1. **Interactive Patient Profiling**: Dropdown selector to choose a patient and load their demographics, severity box scores (colored by severity), and clinical readings.
+2. **Subtype Assignment Summary**: Highlights the patient's cluster ID, phenotype description, and average statistics of similar patients in the cohort.
+3. **Clinically Interpretable Explanations**: Generates a natural-language report outlining *why* the patient fits their cluster.
+4. **2D Scatter Plot Visualizations**: Switchable UMAP and PCA projections showing all cohort patients with the selected patient highlighted as a white star.
+5. **Feature Importances**: Unsupervised feature drivers calculated using Random Forest feature importances.
 
 ---
 
-## 🔮 Future Work
+## 📊 Pipeline Deliverables in `outputs/`
 
-- **Deep Multi-View Fusion**: Transition from late feature concatenation to early multimodal transformer fusion (e.g., using CLIP-like cross-modal attention).
-- **Semi-Supervised Labeling**: Incorporate physician severity labels to guide clustering into clinical disease activity indices (e.g., DAS28).
-- **Active Inference CLI**: Set up a web interface (e.g., using Streamlit) for clinicians to upload joint scans and view subgroup projections interactively.
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+- **`outputs/clusters.csv`**: Cohort cluster mappings.
+- **`outputs/patient_profiles.csv`**: Averages and details of subtypes.
+- **`outputs/cluster_summary.json`**: Clinical profiles and interpretations.
+- **`outputs/evaluation_metrics.json`**: Gower Silhouette, DB, and CH scores.
+- **`outputs/feature_statistics.csv`**: Feature importance metrics.
+- **`outputs/cluster_visualization.png`** / **`outputs/umap_visualization.png`**: Static scatter plots.
+- **`outputs/dashboard_data.json`**: Complete dataset mapped for the dashboard.
