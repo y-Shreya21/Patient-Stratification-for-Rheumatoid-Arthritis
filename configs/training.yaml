@@ -1,0 +1,41 @@
+# Training configuration (forces extraction from scratch)
+
+seed: 42
+device: cpu
+
+data:
+  mura_root: "data/raw/MURA-v1.1"
+  train_csv: "train_image_paths.csv"
+  valid_csv: "valid_image_paths.csv"
+  processed_dir: "data/processed"
+  generate_mock_data: true
+  mock_patients: 15
+  mock_images_per_patient: 2
+
+preprocessing:
+  image_size: 224
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+
+embedding:
+  model_name: densenet121
+  pretrained: true
+  batch_size: 8
+  extract_from_scratch: true
+
+dimensionality:
+  pca_components: 50
+  umap_neighbors: 5
+  umap_min_dist: 0.1
+  umap_metric: euclidean
+  tsne_perplexity: 5
+
+clustering:
+  algorithm: hierarchical
+  linkage: average
+  n_clusters: 4
+
+output:
+  dir: outputs
+  save_plots: true
+  save_embeddings: true

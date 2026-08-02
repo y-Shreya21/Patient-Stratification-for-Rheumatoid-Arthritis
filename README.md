@@ -1,144 +1,215 @@
-🚀 Patient Stratification for Rheumatoid Arthritis
+# Patient Stratification for Rheumatoid Arthritis using Multimodal Embeddings
 
-A research-focused interactive pipeline for generating image embeddings, clustering patients, and discovering clinically meaningful subgroups.
-.
+A production-quality machine learning repository for generating deep joint image embeddings, merging clinical comorbidity features, and performing hierarchical patient subgroup clustering using the Gower distance metric.
 
-🧪 Research Topic
-Patient Stratification for Rheumatoid Arthritis (RA) Using Multimodal Embeddings
+---
 
-This project explores how deep image embeddings (X-rays/ultrasound images) combined with clinical data can improve patient subgrouping in Rheumatoid Arthritis.
-The goal is to:
+## 📖 Project Overview
 
-Identify hidden phenotypes within RA patients
+Rheumatoid Arthritis (RA) is a chronic inflammatory disorder characterized by heterogeneous joint pathology and variable systemic progression. Identifying distinct patient phenotypes (subgroups) is critical to support precision medical decisions.
 
-Stratify patients based on severity / disease progression
+This project implements a fully reproducible, modular pipeline to stratify patients using:
+1. **Imaging Modality**: Deep features extracted from joint images (ultrasound/x-ray) using a pre-trained **DenseNet121** model.
+2. **Clinical Modality**: Numerical symptom scores (pain, stiffness, fatigue, disease duration) and binary comorbidity indicators (hypertension, diabetes, obesity, depression, smoking).
 
-Support precision treatment decisions
+Patients are stratified by computing a multimodal distance matrix via the **Gower distance metric** (which handles mixed data types) followed by **Agglomerative Hierarchical Clustering**.
 
-Provide a reproducible analytic workflow for clinical research
+---
 
-This repo includes preprocessing scripts, embedding generation, clustering methods (K-Means, UMAP, hierarchical), and visualization tools.
+## 📐 Architecture & Workflow
 
-📌 Overview
+The architecture is divided into clear modular stages. The diagram below illustrates the patient stratification workflow:
 
-This repository provides an interactive, modular pipeline to run:
+```mermaid
+flowchart TD
+    A[Raw Image Paths & Metadata] --> B[DenseNet121 Feature Extractor]
+    B --> C[Image-Level Embeddings - 1024-dim]
+    C --> D[Patient-Level Mean Pooling]
+    D --> E[PCA Dimensionality Reduction - 50-dim]
+    
+    F[Clinical Symptoms & Comorbidities] --> G[Merge Cohort Features]
+    E --> G
+    
+    G --> H[Gower Distance Matrix Computation]
+    H --> I[Hierarchical Agglomerative Clustering]
+    I --> J[Patient Subgroups & Profiles]
+    I --> K[UMAP & t-SNE Projections]
+    I --> L[Diagnostic & Symptom Profile Plots]
+```
 
-Data preprocessing
+---
 
-Image embedding generation
+## 🗂 Project Folder Structure
 
-Dimensionality reduction
+```text
+Patient-Stratification-for-Rheumatoid-Arthritis/
+├── src/
+│   └── patient_stratification/      # Main package source
+│       ├── __init__.py
+│       ├── data.py                 # PyTorch datasets & clinical data generation
+│       ├── preprocessing.py         # Image transforms & scale helpers
+│       ├── embeddings.py            # CNN feature extractor & aggregation
+│       ├── dimensionality.py        # PCA, UMAP, and t-SNE
+│       ├── clustering.py            # Gower distance & Agglomerative clustering
+│       ├── visualization.py         # Matplotlib/Seaborn diagnostic plotters
+│       ├── evaluation.py            # Silhouette scores & cluster profiling
+│       ├── pipeline.py              # Main orchestrator pipeline
+│       ├── utils.py                 # Seeds, loggers, and device resolvers
+│       └── config.py                # Configuration loader & validator
+│
+├── configs/                         # YAML config files
+│   ├── default.yaml
+│   ├── training.yaml
+│   └── inference.yaml
+│
+├── notebooks/                       # Refactored Jupyter notebooks (demonstration only)
+│   ├── embedding.ipynb
+│   ├── features.ipynb
+│   └── exploratory_analysis.ipynb
+│
+├── scripts/                         # Command Line Runner scripts
+│   ├── train.py
+│   ├── infer.py
+│   └── visualize.py
+│
+├── data/                            # Raw and processed datasets (ignored by git)
+│   ├── raw/
+│   └── processed/
+│
+├── outputs/                         # Output artifacts and figures (ignored by git)
+│   ├── models/                      # Saved PCA model weights
+│   ├── clusters/                    # Cluster assignment files
+│   ├── figures/                     # Diagnostic visual charts
+│   ├── logs/                        # Executions log file
+│   └── predictions/                 # Inference outputs
+│
+├── tests/                           # Unit test suite
+│   ├── __init__.py
+│   ├── test_config.py
+│   ├── test_preprocessing.py
+│   ├── test_embeddings.py
+│   ├── test_clustering.py
+│   └── test_utils.py
+│
+├── requirements.txt                 # Flat package dependencies
+├── pyproject.toml                   # Modern PEP 517 build config
+├── LICENSE                          # MIT License
+└── .gitignore                       # Git ignore filters
+```
 
-Patient clustering
+---
 
-Visualization of disease subgroups
+## ⚙️ Configuration System
 
-Includes both research mode and interactive demo mode for quick testing.
+All scripts load arguments from YAML files. The default configuration file is located at [configs/default.yaml](configs/default.yaml).
 
-✨ Features
+Key configuration parameters:
+- `seed`: Integer to enforce reproducible outputs (applied to NumPy, PyTorch, Python random).
+- `device`: Device to run extraction (`cpu`, `cuda`, or `mps` for Apple Silicon).
+- `data.generate_mock_data`: Automatically creates a small mock dataset in `data/raw/` if the full joint image database is missing.
+- `embedding.extract_from_scratch`: If set to `false`, the pipeline bypasses expensive image feature extraction if pre-calculated patient PCA embeddings already exist.
 
-🔹 Multimodal data processing (images + clinical)
+---
 
-🔹 Embedding extraction (e.g., ResNet, ViT, CLIP)
+## 🚀 Getting Started
 
-🔹 UMAP / PCA dimensionality reduction
+### 1. Prerequisites & Installation
 
-🔹 KMeans / Agglomerative clustering
+Create a virtual environment, activate it, and install the repository in editable mode:
 
-🔹 Heatmaps + cluster visualization
-
-🔹 Interactive CLI demo
-
-🔹 Configurable research pipeline (config.yaml)
-
-🧰 Installation
-1️⃣ Clone the repository
+```bash
+# Clone the repository
 git clone https://github.com/y-Shreya21/Patient-Stratification-for-Rheumatoid-Arthritis.git
-cd ra-patient-stratification
-2️⃣ Create and activate a virtual environment
-python -m venv .venv
-source .venv/bin/activate   # macOS / Linux
-# .venv\Scripts\activate    # Windows
-3️⃣ Install dependencies
-pip install -r requirements.txt
+cd Patient-Stratification-for-Rheumatoid-Arthritis
 
-Research Workflow
-1. Preprocessing
+# Create and activate environment
+python3 -m venv .venv
+source .venv/bin/activate
 
-Standardize patient IDs
+# Install package in editable mode with development testing tools
+pip install -e .
+```
 
-Normalize clinical variables
+### 2. Running Unit Tests
 
-Resize images → tensors
+Run the complete test suite using `pytest`:
 
-2. Embedding Generation
+```bash
+pytest tests/
+```
 
-Supports:
+---
 
-ResNet50
+## 💻 CLI Usage & Examples
 
-ViT
+### 1. Execute Training Pipeline
 
-CLIP
-Embeddings stored in .npz / .npy.
-3. Dimensionality Reduction
-python -m myproject.reduce --method umap
-4. Clustering
-python -m myproject.cluster --embeddings artifacts/embeddings/emb.npy --k 4
+Run the end-to-end stratification pipeline (preprocesses, extracts, merges, clusters, evaluates, and plots):
 
-5. Visualization
+```bash
+python scripts/train.py --config configs/default.yaml
+```
 
-UMAP plots
+**Optional CLI Flags:**
+- `--device cpu` : Run extraction on CPU.
+- `--seed 42` : Force reproducible seed.
+- `--save-plots` : Save Matplotlib figures.
+- `--no-save-plots` : Suppress plotting.
 
-Heatmaps
+### 2. Standalone Visualization Regeneration
 
-Cluster separation figures
+Regenerate plots and embeddings directly from previously saved outputs without running the training model:
 
-📊 Example Usage
-Generate embeddings
-python -m myproject.embed --input data/processed.csv --outdir artifacts/embeddings
+```bash
+python scripts/visualize.py --config configs/default.yaml
+```
 
-Plot clusters
-python -m myproject.visualize --clusters artifacts/clusters.json
+### 3. Patient Stratification Inference
 
-🎮 Interactive Demo Script (included)
+To assign a new patient profile (image paths + clinical observations) to one of the trained clusters, configure the patient parameters in [configs/inference.yaml](configs/inference.yaml) and run:
 
-demo_cli.py is already complete — it lets users try the pipeline steps one by one.
+```bash
+python scripts/infer.py --config configs/inference.yaml
+```
 
-⚙️ Configuration Example
+---
 
-config.yaml:
+## 📊 Outputs & Example Results
 
-data:
-  images_folder: data/images
-  clinical_file: data/clinical.csv
+Running the pipeline successfully creates the following artifacts in `outputs/`:
 
-model:
-  embedding_model: "resnet50"
-  embedding_dim: 2048
+* **`outputs/clusters/patient_clusters_gower.csv`**: CSV mapping each `patient_id` to its assigned `cluster` integer.
+* **`outputs/evaluation.json`**: Evaluates clustering consistency:
+  ```json
+  {
+      "silhouette_score": 0.4072,
+      "cluster_sizes": {
+          "1": 4,
+          "2": 2,
+          "3": 3,
+          "4": 1
+      }
+  }
+  ```
+* **`outputs/models/pca_model.pkl`**: Saved scikit-learn PCA projection matrix.
+* **`outputs/logs/pipeline.log`**: Complete execution traces.
+* **`outputs/figures/`**: Diagnostic plots illustrating cluster features:
+  - `dendrogram.png`: Hierarchical tree structure.
+  - `symptom_boxplots.png`: Pain, stiffness, and fatigue levels per cluster.
+  - `comorbidity_heatmap.png`: Heatmap showing comorbidity prevalences.
+  - `umap_projection.png` / `tsne_projection.png`: 2D projections of multimodal embeddings.
+  - `radar_symptom_profiles.png`: Radar plot showing clinical characteristics of each phenotype group.
 
-clustering:
-  method: "kmeans"
-  n_clusters: 4
+---
 
-🧪 Development
-Run tests
-pytest -q
+## 🔮 Future Work
 
-Lint
-flake8 .
+- **Deep Multi-View Fusion**: Transition from late feature concatenation to early multimodal transformer fusion (e.g., using CLIP-like cross-modal attention).
+- **Semi-Supervised Labeling**: Incorporate physician severity labels to guide clustering into clinical disease activity indices (e.g., DAS28).
+- **Active Inference CLI**: Set up a web interface (e.g., using Streamlit) for clinicians to upload joint scans and view subgroup projections interactively.
 
-❓ Troubleshooting
-Problem	Likely Cause	Fix
-Embeddings have negative values	Normal for many models	No issue
-Slow GPU/CPU	Not using CUDA	Check torch.cuda.is_available()
-File not found	Wrong working directory	Print os.getcwd()
-🤝 Contributing
+---
 
-Feel free to open:
+## 📄 License
 
-Issues
-
-Feature requests
-
-Pull requests
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

@@ -1,0 +1,23 @@
+# Inference configuration for patient cluster assignment
+
+seed: 42
+device: cpu
+
+# Path to the training pipeline output directory containing Gower distance files and PCA weights
+output_dir: outputs
+
+# Clinical and imaging profile for the patient to assign
+patient:
+  id: patient_new_001
+  # List of image files or paths relative to the project directory
+  images: []
+  clinical:
+    pain_level: 6.2
+    stiffness: 5.8
+    fatigue: 4.5
+    disease_duration_years: 3.0
+    htn: 1
+    diabetes: 0
+    obesity: 1
+    depression: 0
+    smoker: 0
