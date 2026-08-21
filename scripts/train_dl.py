@@ -5,18 +5,18 @@ import json
 import logging
 import os
 import sys
-from pathlib import Path
-from typing import Dict, Any, List
-import matplotlib.pyplot as plt
+
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn as nn
-import yaml
 import torchvision
+from scipy.cluster.hierarchy import fcluster, linkage
 from sklearn.cluster import KMeans
-from scipy.cluster.hierarchy import linkage, fcluster
-from sklearn.metrics import silhouette_score, davies_bouldin_score, calinski_harabasz_score
+from sklearn.metrics import (
+    calinski_harabasz_score,
+    davies_bouldin_score,
+    silhouette_score,
+)
 
 # Add src to path for direct imports and prioritize it over scripts directory
 src_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -26,16 +26,23 @@ if scripts_path in sys.path:
 if src_path not in sys.path:
     sys.path.insert(0, src_path)
 
-from config import load_config
-from dataset import ImageDataset, get_image_transform, load_image_paths_csv, safe_resolve_path
-from model import DenseNetBinaryClassifier
-from train import train_dl_pipeline
-from evaluate import evaluate_model, plot_training_history
-from embeddings import run_embedding_extraction, aggregate_patient_embeddings, MultimodalFusion
-from gradcam import generate_gradcam_visualizations
+from datetime import UTC
+
 import visualization as viz
-from utils import get_device, set_seeds, setup_logging
+from config import load_config
 from data_validation import validate_dataset
+from dataset import (
+    safe_resolve_path,
+)
+from embeddings import (
+    MultimodalFusion,
+    aggregate_patient_embeddings,
+    run_embedding_extraction,
+)
+from evaluate import evaluate_model, plot_training_history
+from gradcam import generate_gradcam_visualizations
+from train import train_dl_pipeline
+from utils import setup_logging
 
 logger = logging.getLogger("patient_stratification")
 
@@ -97,7 +104,7 @@ def prepare_clinical_data_for_patients(
 
 
 def perform_clustering_comparison(
-    embeddings_dict: Dict[str, np.ndarray],
+    embeddings_dict: dict[str, np.ndarray],
     patient_ids: list,
     n_clusters: int = 4,
     output_dir: str = "artifacts",
@@ -169,7 +176,7 @@ def perform_clustering_comparison(
 def save_run_metadata(config: dict, device_name: str, output_dir: str):
     """Save training run metadata for scientific reproducibility and security auditing."""
     import subprocess  # nosec B404
-    from datetime import datetime, timezone
+    from datetime import datetime
     
     git_commit = "unknown"
     try:
@@ -193,7 +200,7 @@ def save_run_metadata(config: dict, device_name: str, output_dir: str):
         "torchvision_version": str(torchvision.__version__),
         "device": str(device_name),
         "git_commit": git_commit,
-        "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "configuration": safe_config,
         "dataset_mode": config["data"].get("mode", "real"),
         "dataset_source": "synthetic" if config["data"].get("mode", "real") == "mock" else "MURA"

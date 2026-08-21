@@ -1,8 +1,8 @@
 """DenseNet-121 binary classifier architecture for rheumatoid arthritis diagnosis classification."""
 
 import torch
-import torch.nn as nn
-import torchvision.models as models
+from torch import nn
+from torchvision import models
 
 
 class DenseNetBinaryClassifier(nn.Module):

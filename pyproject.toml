@@ -53,3 +53,15 @@ py-modules = [
     "gradcam",
     "data_validation"
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+ignore = [
+    "BLE001",  # Do not catch blind exception
+    "B023",    # Loop variable binding in lambdas
+    "SIM102",  # Nested if statements
+]
+

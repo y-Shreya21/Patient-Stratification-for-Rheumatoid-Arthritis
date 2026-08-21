@@ -1,15 +1,20 @@
 """Evaluation metrics for mixed-data patient stratification."""
 
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 import numpy as np
 import pandas as pd
-from sklearn.metrics import calinski_harabasz_score, davies_bouldin_score, silhouette_score
-from sklearn.metrics import pairwise_distances
+from sklearn.metrics import (
+    calinski_harabasz_score,
+    davies_bouldin_score,
+    pairwise_distances,
+    silhouette_score,
+)
 from sklearn.preprocessing import MinMaxScaler
 
 
-def gower_distance_matrix(df: pd.DataFrame, feature_types: Dict[str, str]) -> np.ndarray:
+def gower_distance_matrix(df: pd.DataFrame, feature_types: dict[str, str]) -> np.ndarray:
     """Compute the Gower distance matrix for mixed clinical data."""
     X = df.copy()
     n, _ = X.shape
@@ -69,9 +74,9 @@ def evaluate_clinical_clustering(
     df_raw: pd.DataFrame,
     df_preprocessed: pd.DataFrame,
     clusters: np.ndarray,
-    numerical_cols: List[str],
-    feature_types: Dict[str, str]
-) -> Dict[str, Any]:
+    numerical_cols: list[str],
+    feature_types: dict[str, str]
+) -> dict[str, Any]:
     """Compute Silhouette Score (via Gower distance), Davies-Bouldin Index, and Calinski-Harabasz Score.
 
     Args:
@@ -115,7 +120,7 @@ def evaluate_clinical_clustering(
     # 3. Mixed-data Silhouette score (computed via pre-computed Gower Distance matrix)
     try:
         # Get raw subset matching feature_types
-        raw_cols = [c for c in feature_types.keys() if c in df_raw.columns]
+        raw_cols = [c for c in feature_types if c in df_raw.columns]
         df_gower_input = df_raw[raw_cols].copy()
         D = gower_distance_matrix(df_gower_input, feature_types)
         sil_score = silhouette_score(D, clusters, metric="precomputed")
@@ -127,7 +132,7 @@ def evaluate_clinical_clustering(
     return metrics
 
 
-def save_evaluation_metrics(metrics: Dict[str, Any], filepath: str) -> None:
+def save_evaluation_metrics(metrics: dict[str, Any], filepath: str) -> None:
     """Save metrics dict to a JSON report file."""
     with open(filepath, "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=4)

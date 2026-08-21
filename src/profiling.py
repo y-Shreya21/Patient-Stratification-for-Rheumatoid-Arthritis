@@ -1,8 +1,9 @@
 """Profiling module to generate clinical summaries of patient subtypes."""
 
-from collections import Counter
 import json
-from typing import Any, Dict, List
+from collections import Counter
+from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -10,7 +11,7 @@ CLINICAL_PROFILES_CSV = "outputs/patient_profiles.csv"
 CLINICAL_PROFILES_JSON = "outputs/cluster_summary.json"
 
 
-def profile_cohort_clusters(df_raw: pd.DataFrame, clusters: np.ndarray) -> Dict[str, Any]:
+def profile_cohort_clusters(df_raw: pd.DataFrame, clusters: np.ndarray) -> dict[str, Any]:
     """Analyze and generate clinical summaries for every cluster.
 
     Calculates demographic averages, inflammatory markers, serological status,
@@ -19,7 +20,7 @@ def profile_cohort_clusters(df_raw: pd.DataFrame, clusters: np.ndarray) -> Dict[
     df_prof = df_raw.copy()
     df_prof["cluster"] = clusters
     
-    unique_clusters = sorted(list(np.unique(clusters)))
+    unique_clusters = sorted(np.unique(clusters))
     summaries = {}
     
     for c_id in unique_clusters:
@@ -123,7 +124,7 @@ def profile_cohort_clusters(df_raw: pd.DataFrame, clusters: np.ndarray) -> Dict[
     return summaries
 
 
-def write_profiling_reports(summaries: Dict[str, Any], output_json: str, output_csv: str) -> None:
+def write_profiling_reports(summaries: dict[str, Any], output_json: str, output_csv: str) -> None:
     """Save profiles as JSON and flattened CSV files."""
     # 1. Save JSON
     with open(output_json, "w", encoding="utf-8") as f:
@@ -131,7 +132,7 @@ def write_profiling_reports(summaries: Dict[str, Any], output_json: str, output_
         
     # 2. Flatten and save CSV
     rows = []
-    for c_id, s in summaries.items():
+    for s in summaries.values():
         rows.append({
             "cluster_id": s["cluster_id"],
             "subgroup_label": s["subgroup_label"],
@@ -150,7 +151,7 @@ def write_profiling_reports(summaries: Dict[str, Any], output_json: str, output_
     df_prof.to_csv(output_csv, index=False)
 
 
-def generate_human_readable_summary(summaries: Dict[str, Any]) -> str:
+def generate_human_readable_summary(summaries: dict[str, Any]) -> str:
     """Generate a clean text report for printing or console logging."""
     report = []
     for c_id, s in summaries.items():
@@ -163,7 +164,7 @@ def generate_human_readable_summary(summaries: Dict[str, Any]) -> str:
             f"RF Positive: {s['rf_positive_percentage']}% | Anti-CCP Positive: {s['anti_ccp_positive_percentage']}%\n\n"
             f"Common Symptoms:\n"
             + "\n".join([f"  - {sym}" for sym in s["common_symptoms"]]) + "\n"
-            f"Common Comorbidities:\n"
+            "Common Comorbidities:\n"
             + "\n".join([f"  - {com}" for com in s["common_comorbidities"]]) + "\n"
             f"Common Medication: {s['common_medication']}\n\n"
             f"Clinical Interpretation:\n"

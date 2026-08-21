@@ -2,7 +2,6 @@
 
 import json
 import os
-from pathlib import Path
 
 
 def create_notebook_file(filename: str, cells: list):

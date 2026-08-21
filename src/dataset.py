@@ -1,17 +1,18 @@
 """Dataset class and utilities for loading MURA images, validating paths, and generating mock data."""
+from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Tuple, Union
+
 import numpy as np
 import pandas as pd
-from PIL import Image
 import torch
+from PIL import Image
 from torch.utils.data import Dataset
 from torchvision import transforms
 
 
-def safe_resolve_path(root: Union[str, Path], relative_path: Union[str, Path]) -> Path:
+def safe_resolve_path(root: str | Path, relative_path: str | Path) -> Path:
     """Resolve relative_path against root, preventing directory traversal attacks."""
     root_path = Path(root).resolve()
     
@@ -93,7 +94,7 @@ class ImageDataset(Dataset):
     def __len__(self) -> int:
         return len(self.image_paths)
 
-    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor]:
+    def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor]:
         rel_path = self.image_paths[idx]
         patient_id = self.patient_ids[idx]
         study_id = self.study_ids[idx]
@@ -119,7 +120,7 @@ class ImageDataset(Dataset):
         except Exception as e:
             raise RuntimeError(
                 f"Failed to open/decode X-ray image. Path: {img_path}, "
-                f"Dataset Root: {self.root_dir}, Patient ID: {patient_id}, Study ID: {study_id}. Error: {str(e)}"
+                f"Dataset Root: {self.root_dir}, Patient ID: {patient_id}, Study ID: {study_id}. Error: {e!s}"
             ) from e
 
         label = self.labels[idx]
@@ -200,7 +201,7 @@ def generate_mock_dataset(root_dir: str, num_patients: int = 10, images_per_pati
         print(f"Generated mock MURA {split} set with {len(paths)} images across {len(patient_list)} patients.")
 
 
-def split_by_patient(df: pd.DataFrame, train_ratio: float = 0.8, seed: int = 42) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def split_by_patient(df: pd.DataFrame, train_ratio: float = 0.8, seed: int = 42) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Split a DataFrame containing image paths by patient IDs to guarantee no patient overlap."""
     df_copy = df.copy()
     if "patient_id" not in df_copy.columns:
@@ -233,7 +234,7 @@ def split_by_patient(df: pd.DataFrame, train_ratio: float = 0.8, seed: int = 42)
     valid_df = df_copy[df_copy["patient_id"].isin(valid_patients)].copy()
     
     # Log information
-    print(f"Patient split summary:")
+    print("Patient split summary:")
     print(f"  Train: {len(train_patients)} patients, {len(train_df)} images.")
     print(f"  Valid: {len(valid_patients)} patients, {len(valid_df)} images.")
     

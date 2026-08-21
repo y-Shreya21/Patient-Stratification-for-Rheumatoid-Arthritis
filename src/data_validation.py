@@ -5,10 +5,11 @@ import json
 import logging
 import os
 from pathlib import Path
+
 import pandas as pd
 from PIL import Image
 
-from dataset import safe_resolve_path, load_image_paths_csv
+from dataset import load_image_paths_csv, safe_resolve_path
 
 logger = logging.getLogger("patient_stratification")
 

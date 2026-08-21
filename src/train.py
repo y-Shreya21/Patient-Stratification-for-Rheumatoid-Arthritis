@@ -1,15 +1,14 @@
 """Training and validation pipeline for the DenseNet-121 binary classifier."""
+from __future__ import annotations
 
 import logging
 import os
 import subprocess  # nosec B404
-from pathlib import Path
-from typing import Any, Dict, List, Tuple
-import numpy as np
+from typing import Any
+
 import pandas as pd
 import torch
-import torch.nn as nn
-import torch.optim as optim
+from torch import nn, optim
 from torch.utils.data import DataLoader
 
 from dataset import ImageDataset, get_image_transform, load_image_paths_csv
@@ -47,7 +46,7 @@ def run_epoch(
     optimizer: optim.Optimizer,
     device: torch.device,
     is_training: bool = True
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Execute a single epoch of training or validation.
     
     Returns:
@@ -103,8 +102,8 @@ def train_stage(
     early_stopping_patience: int,
     stage_name: str,
     checkpoint_path: str,
-    config: Dict[str, Any] = None
-) -> Dict[str, List[float]]:
+    config: dict[str, Any] | None = None
+) -> dict[str, list[float]]:
     """Train the model for a specific stage.
     
     Returns:
@@ -176,7 +175,7 @@ def train_stage(
     return history
 
 
-def train_dl_pipeline(config: Dict[str, Any]) -> Dict[str, Any]:
+def train_dl_pipeline(config: dict[str, Any]) -> dict[str, Any]:
     """Execute the end-to-end deep learning training pipeline (Stage 1 and Stage 2)."""
     # 1. Seeding and device selection
     set_seeds(config.get("seed", 42))

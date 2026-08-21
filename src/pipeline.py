@@ -3,20 +3,19 @@
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, Tuple
-import numpy as np
-import pandas as pd
-import yaml
+from typing import Any
 
+import pandas as pd
+
+import visualization as viz
+from clustering import run_kprototypes
 from data_loader import load_patient_data
+from evaluation import evaluate_clinical_clustering, save_evaluation_metrics
+from explainability import explain_patient_assignment
 from feature_engineering import FeatureEngineer
 from preprocessing import ClinicalPreprocessingPipeline
-from clustering import run_kprototypes
-from evaluation import evaluate_clinical_clustering, save_evaluation_metrics
 from profiling import profile_cohort_clusters, write_profiling_reports
-from explainability import explain_patient_assignment
-import visualization as viz
-from utils import get_device, set_seeds, setup_logging
+from utils import set_seeds, setup_logging
 
 logger = logging.getLogger("patient_stratification")
 
@@ -66,7 +65,7 @@ class ClinicalPatientStratificationPipeline:
             f"Initialized clinical pipeline: Output dir={self.output_dir}, Seed={self.config['seed']}"
         )
 
-    def run(self) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    def run(self) -> tuple[pd.DataFrame, dict[str, Any]]:
         """Execute the stratification pipeline."""
         logger.info("Executing Patient Stratification Pipeline...")
 
@@ -100,7 +99,7 @@ class ClinicalPatientStratificationPipeline:
         # 3. Clustering via K-Prototypes
         logger.info("Stage 3: Running K-Prototypes clustering algorithm...")
         kproto_cfg = self.config["clustering"]
-        kproto_model, clusters, X_cols = run_kprototypes(
+        _kproto_model, clusters, _X_cols = run_kprototypes(
             df_preprocessed=df_preprocessed,
             numerical_cols=self.numerical_cols,
             categorical_cols=self.categorical_cols,

@@ -3,17 +3,14 @@
 import json
 import logging
 import os
-from typing import Any, Dict, List
+from typing import Any
+
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import seaborn as sns
 import torch
-import torch.nn as nn
-from torch.utils.data import DataLoader
 from sklearn.metrics import (
     accuracy_score,
-    classification_report,
     confusion_matrix,
     f1_score,
     precision_score,
@@ -21,6 +18,8 @@ from sklearn.metrics import (
     roc_auc_score,
     roc_curve,
 )
+from torch import nn
+from torch.utils.data import DataLoader
 
 logger = logging.getLogger("patient_stratification")
 
@@ -30,7 +29,7 @@ def evaluate_model(
     loader: DataLoader,
     device: torch.device,
     output_dir: str = "artifacts"
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Evaluate classifier on loader and return dictionary of performance metrics.
     
     Computes Accuracy, Precision, Recall/Sensitivity, Specificity, F1-Score, and ROC-AUC.
@@ -83,7 +82,7 @@ def evaluate_model(
         
         # Specificity (True Negative Rate)
         cm = confusion_matrix(all_targets, all_preds)
-        tn, fp, fn, tp = cm.ravel()
+        tn, fp, _fn, _tp = cm.ravel()
         spec = tn / (tn + fp) if (tn + fp) > 0 else 0.0
         
         f1 = f1_score(all_targets, all_preds, zero_division=0)
@@ -124,7 +123,7 @@ def plot_evaluation_visualizations(
     probs: np.ndarray,
     preds: np.ndarray,
     cm: np.ndarray,
-    metrics: Dict[str, Any],
+    metrics: dict[str, Any],
     output_dir: str
 ) -> None:
     """Generate and save validation ROC curve and Confusion Matrix plots."""
@@ -160,8 +159,8 @@ def plot_evaluation_visualizations(
 
 
 def plot_training_history(
-    history_s1: Dict[str, List[float]],
-    history_s2: Dict[str, List[float]],
+    history_s1: dict[str, list[float]],
+    history_s2: dict[str, list[float]],
     output_dir: str = "artifacts"
 ) -> None:
     """Plot training and validation curves across the two training stages."""
@@ -180,7 +179,7 @@ def plot_training_history(
 
     epochs_range = range(1, total_epochs + 1)
 
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    _fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
     # Loss Curve
     axes[0].plot(epochs_range, train_loss, "b-", label="Train Loss")

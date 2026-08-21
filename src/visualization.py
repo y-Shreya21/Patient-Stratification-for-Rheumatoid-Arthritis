@@ -1,15 +1,15 @@
 """Visualization modules for patient clustering and feature importance."""
 
 import logging
-from typing import List
+
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+import umap.umap_ as umap
 from sklearn.decomposition import PCA
 from sklearn.ensemble import RandomForestClassifier
-import umap.umap_ as umap
 
 # Headless backend setup
 matplotlib.use("Agg")
@@ -17,7 +17,7 @@ matplotlib.use("Agg")
 logger = logging.getLogger("patient_stratification")
 
 
-def compute_pca_projection(df_preprocessed: pd.DataFrame, numerical_cols: List[str], seed: int = 42) -> np.ndarray:
+def compute_pca_projection(df_preprocessed: pd.DataFrame, numerical_cols: list[str], seed: int = 42) -> np.ndarray:
     """Project normalized numerical features to 2D using PCA."""
     nums = [c for c in numerical_cols if c in df_preprocessed.columns]
     X_num = df_preprocessed[nums].values
@@ -27,8 +27,8 @@ def compute_pca_projection(df_preprocessed: pd.DataFrame, numerical_cols: List[s
 
 def compute_umap_projection(
     df_preprocessed: pd.DataFrame,
-    numerical_cols: List[str],
-    categorical_cols: List[str],
+    numerical_cols: list[str],
+    categorical_cols: list[str],
     seed: int = 42
 ) -> np.ndarray:
     """Project combined numerical and categorical preprocessed features to 2D using UMAP."""
@@ -71,7 +71,7 @@ def plot_scatter_projection(
 def plot_unsupervised_feature_importance(
     df_preprocessed: pd.DataFrame,
     clusters: np.ndarray,
-    feature_cols: List[str],
+    feature_cols: list[str],
     save_path: str,
     seed: int = 42
 ) -> pd.DataFrame:
@@ -140,4 +140,3 @@ def plot_cluster_distributions(clusters: np.ndarray, save_path: str) -> None:
     plt.tight_layout()
     plt.savefig(save_path, dpi=150, bbox_inches="tight")
     plt.close()
-from typing import List

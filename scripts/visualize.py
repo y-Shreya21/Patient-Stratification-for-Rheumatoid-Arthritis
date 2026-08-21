@@ -5,17 +5,17 @@ import logging
 import os
 import sys
 from pathlib import Path
+
 import pandas as pd
-import numpy as np
 
 # Add src to path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
-from config import load_config
-from preprocessing import ClinicalPreprocessingPipeline
-from feature_engineering import FeatureEngineer
-from utils import setup_logging
 import visualization as viz
+from config import load_config
+from feature_engineering import FeatureEngineer
+from preprocessing import ClinicalPreprocessingPipeline
+from utils import setup_logging
 
 logger = logging.getLogger("patient_stratification")
 

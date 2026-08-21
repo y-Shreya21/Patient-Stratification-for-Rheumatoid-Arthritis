@@ -1,10 +1,12 @@
 """Configuration manager for clinical patient stratification."""
+from __future__ import annotations
 
 import os
-from typing import Any, Dict
+from typing import Any
+
 import yaml
 
-DEFAULT_CONFIG: Dict[str, Any] = {
+DEFAULT_CONFIG: dict[str, Any] = {
     "seed": 42,
     "device": "cpu",
     "data": {
@@ -33,7 +35,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 }
 
 
-def load_config(config_path: str = None) -> Dict[str, Any]:
+def load_config(config_path: str | None = None) -> dict[str, Any]:
     """Load configuration from a YAML file, merging with default values."""
     config = _deep_copy(DEFAULT_CONFIG)
     if config_path and os.path.exists(config_path):
@@ -44,7 +46,7 @@ def load_config(config_path: str = None) -> Dict[str, Any]:
     return config
 
 
-def _deep_copy(d: Dict[str, Any]) -> Dict[str, Any]:
+def _deep_copy(d: dict[str, Any]) -> dict[str, Any]:
     """Deep copy a nested dictionary."""
     res = {}
     for k, v in d.items():
@@ -57,7 +59,7 @@ def _deep_copy(d: Dict[str, Any]) -> Dict[str, Any]:
     return res
 
 
-def _update_dict(base: Dict[str, Any], update: Dict[str, Any]) -> None:
+def _update_dict(base: dict[str, Any], update: dict[str, Any]) -> None:
     """Recursively update a base dictionary with overrides."""
     for k, v in update.items():
         if isinstance(v, dict) and k in base and isinstance(base[k], dict):

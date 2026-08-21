@@ -1,7 +1,7 @@
 """Preprocessing module for Rheumatoid Arthritis patient clinical profiles."""
 
 import logging
-from typing import Dict, List, Tuple
+
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import LabelEncoder, MinMaxScaler
@@ -9,7 +9,7 @@ from sklearn.preprocessing import LabelEncoder, MinMaxScaler
 logger = logging.getLogger("patient_stratification")
 
 
-def detect_and_clip_outliers(df: pd.DataFrame, cols: List[str]) -> pd.DataFrame:
+def detect_and_clip_outliers(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     """Detect outliers using the Interquartile Range (IQR) method and clip values to bounds."""
     df_clean = df.copy()
     for col in cols:
@@ -30,15 +30,14 @@ def detect_and_clip_outliers(df: pd.DataFrame, cols: List[str]) -> pd.DataFrame:
     return df_clean
 
 
-def impute_missing_values(df: pd.DataFrame, numerical_cols: List[str], categorical_cols: List[str]) -> pd.DataFrame:
+def impute_missing_values(df: pd.DataFrame, numerical_cols: list[str], categorical_cols: list[str]) -> pd.DataFrame:
     """Impute missing values: median for numerical variables, mode (most frequent) for categorical."""
     df_imputed = df.copy()
     for col in numerical_cols:
-        if col in df_imputed.columns:
-            if df_imputed[col].isnull().sum() > 0:
-                median_val = df_imputed[col].median()
-                df_imputed[col] = df_imputed[col].fillna(median_val)
-                logger.info(f"Imputed missing values in '{col}' with median: {median_val}.")
+        if col in df_imputed.columns and df_imputed[col].isnull().sum() > 0:
+            median_val = df_imputed[col].median()
+            df_imputed[col] = df_imputed[col].fillna(median_val)
+            logger.info(f"Imputed missing values in '{col}' with median: {median_val}.")
                 
     for col in categorical_cols:
         if col in df_imputed.columns:
@@ -79,8 +78,8 @@ class ClinicalPreprocessingPipeline:
 
     def __init__(self, normalize: bool = True):
         self.normalize = normalize
-        self.scalers: Dict[str, MinMaxScaler] = {}
-        self.encoders: Dict[str, LabelEncoder] = {}
+        self.scalers: dict[str, MinMaxScaler] = {}
+        self.encoders: dict[str, LabelEncoder] = {}
         
         self.numerical_cols = [
             "age", "bmi", "disease_duration_years", "morning_stiffness_minutes", 

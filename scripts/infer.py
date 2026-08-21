@@ -5,6 +5,7 @@ import logging
 import os
 import sys
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import yaml
@@ -12,9 +13,9 @@ import yaml
 # Add src to path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
+from evaluation import gower_distance_matrix
 from explainability import explain_patient_assignment
 from profiling import profile_cohort_clusters
-from evaluation import gower_distance_matrix
 
 logger = logging.getLogger("patient_stratification_inference")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")

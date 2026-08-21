@@ -1,12 +1,13 @@
 """Embedding extraction, patient aggregation, and multimodal feature fusion."""
+from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Dict, Tuple, Union
+
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn as nn
+from torch import nn
 from torch.utils.data import DataLoader
 
 from dataset import ImageDataset
@@ -48,8 +49,8 @@ def run_embedding_extraction(
     model: nn.Module,
     dataset: ImageDataset,
     batch_size: int = 4,
-    device: Union[str, torch.device] = "cpu"
-) -> Tuple[np.ndarray, pd.DataFrame]:
+    device: str | torch.device = "cpu"
+) -> tuple[np.ndarray, pd.DataFrame]:
     """Extract 1024-dimensional features for each image in the dataset."""
     device = torch.device(device)
     model.to(device)
@@ -84,7 +85,7 @@ def aggregate_patient_embeddings(
     emb_array: np.ndarray,
     rec_df: pd.DataFrame,
     pooling: str = "mean"
-) -> Tuple[np.ndarray, pd.DataFrame]:
+) -> tuple[np.ndarray, pd.DataFrame]:
     """Aggregate multiple image embeddings per patient.
     
     Supports 'mean' and 'max' pooling for features. 

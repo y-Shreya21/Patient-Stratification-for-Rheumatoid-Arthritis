@@ -3,13 +3,14 @@
 import logging
 import os
 from pathlib import Path
-from typing import Tuple
+
 import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-import torch.nn as nn
 from PIL import Image
+from torch import nn
+
 from dataset import get_image_transform
 
 logger = logging.getLogger("patient_stratification")
@@ -40,7 +41,7 @@ class GradCAM:
         for handle in self.hook_handles:
             handle.remove()
 
-    def generate(self, input_tensor: torch.Tensor) -> Tuple[np.ndarray, float]:
+    def generate(self, input_tensor: torch.Tensor) -> tuple[np.ndarray, float]:
         """Generate Grad-CAM activation map for the given input tensor.
         
         Returns:

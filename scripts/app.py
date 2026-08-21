@@ -34,11 +34,11 @@ def main():
     # Allow port reuse to prevent 'Address already in use' errors
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("", PORT), DashboardHTTPRequestHandler) as httpd:
-        print(f"\n==================================================")
-        print(f"RA Patient Stratification Server successfully started.")
+        print("\n==================================================")
+        print("RA Patient Stratification Server successfully started.")
         print(f"Local Host URL: http://localhost:{PORT}/dashboard/index.html")
-        print(f"Press Ctrl+C to terminate.")
-        print(f"==================================================\n")
+        print("Press Ctrl+C to terminate.")
+        print("==================================================\n")
 
         # Automatically launch web browser
         webbrowser.open(f"http://localhost:{PORT}/dashboard/index.html")

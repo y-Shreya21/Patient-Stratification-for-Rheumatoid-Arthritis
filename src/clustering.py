@@ -1,7 +1,8 @@
 """Mixed data clustering using K-Prototypes."""
+from __future__ import annotations
 
 import logging
-from typing import List, Tuple
+
 import numpy as np
 import pandas as pd
 from kmodes.kprototypes import KPrototypes
@@ -11,14 +12,14 @@ logger = logging.getLogger("patient_stratification")
 
 def run_kprototypes(
     df_preprocessed: pd.DataFrame,
-    numerical_cols: List[str],
-    categorical_cols: List[str],
+    numerical_cols: list[str],
+    categorical_cols: list[str],
     n_clusters: int = 4,
     max_iter: int = 100,
     n_init: int = 10,
-    gamma: float = None,
+    gamma: float | None = None,
     seed: int = 42,
-) -> Tuple[KPrototypes, np.ndarray, List[str]]:
+) -> tuple[KPrototypes, np.ndarray, list[str]]:
     """Run K-Prototypes clustering on mixed numerical and categorical features.
 
     Args:

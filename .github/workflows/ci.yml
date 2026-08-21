@@ -32,7 +32,7 @@ jobs:
       run: bandit -r src scripts
 
     - name: Run Dependency Audit
-      run: pip-audit
+      run: pip-audit -r requirements.txt
 
     - name: Run PyTest Unit Tests
       run: pytest

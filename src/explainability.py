@@ -1,6 +1,7 @@
 """Explainability module to interpret individual patient cluster assignments."""
 
-from typing import Dict, Any, List
+from typing import Any
+
 import pandas as pd
 
 
@@ -8,8 +9,8 @@ def explain_patient_assignment(
     patient_id: str,
     df_raw: pd.DataFrame,
     clusters: list,
-    cluster_summaries: Dict[str, Any]
-) -> Dict[str, Any]:
+    cluster_summaries: dict[str, Any]
+) -> dict[str, Any]:
     """Generate a natural language clinical explanation of why a patient was assigned to a cluster.
 
     Compares individual features against cluster averages and identifies key matching markers.
@@ -64,7 +65,7 @@ def explain_patient_assignment(
         
     # 5. Disease Duration
     p_dur = float(p["disease_duration_years"])
-    c_dur = s["average_disease_duration_years"]
+    s["average_disease_duration_years"]
     if p_dur >= 12.0:
         bullets.append(f"Long-standing disease duration ({p_dur} years).")
     elif p_dur <= 3.0:
