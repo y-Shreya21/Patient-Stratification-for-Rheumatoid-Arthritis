@@ -4,6 +4,7 @@ seed: 42
 device: cpu # Will automatically fallback to cuda/mps in code if available
 
 data:
+  mode: mock
   mura_root: "data/raw/MURA-v1.1"
   train_csv: "train_image_paths.csv"
   valid_csv: "valid_image_paths.csv"

@@ -59,3 +59,25 @@ outputs/**
 .DS_Store?
 ehthumbs.db
 Thumbs.db
+
+# Secrets / Environment files
+.env
+.env.*
+
+# Deep learning artifacts and models
+artifacts/
+models/
+*.npy
+*.pth
+*.pt
+*.csv
+
+# Explicitly allow files that are intentionally part of the repository
+!requirements.txt
+!pyproject.toml
+!configs/*.yaml
+!data/raw/MURA-v1.1/train_image_paths.csv
+!data/raw/MURA-v1.1/valid_image_paths.csv
+!data/processed/multimodal_patient_data.csv
+!embeddings/*.csv
+

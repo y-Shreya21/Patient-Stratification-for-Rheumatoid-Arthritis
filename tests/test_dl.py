@@ -1,6 +1,7 @@
 """Unit tests for the deep-learning and multimodal patient stratification components."""
 
 import os
+from pathlib import Path
 import shutil
 import tempfile
 import numpy as np
@@ -159,3 +160,154 @@ def test_gradcam(temp_mura_dataset):
         assert 0.0 <= prob <= 1.0
     finally:
         gradcam.remove_hooks()
+
+
+def test_safe_resolve_path():
+    """Verify that safe_resolve_path correctly checks traversal and security bounds."""
+    from dataset import safe_resolve_path
+    
+    with tempfile.TemporaryDirectory() as temp_dir:
+        real_root = Path(temp_dir).resolve()
+        valid_file = real_root / "subdir" / "image.png"
+        valid_file.parent.mkdir(parents=True, exist_ok=True)
+        valid_file.write_text("dummy", encoding="utf-8")
+        
+        resolved = safe_resolve_path(real_root, "subdir/image.png")
+        assert resolved == valid_file
+        
+        # 2. Nested path
+        resolved_nested = safe_resolve_path(real_root, "subdir/../subdir/image.png")
+        assert resolved_nested == valid_file
+        
+        # 3. Path traversal outside root
+        with pytest.raises(ValueError, match="outside root"):
+            safe_resolve_path(real_root, "../../outside.png")
+            
+        # 4. Absolute external path
+        with pytest.raises(ValueError, match="outside root"):
+            safe_resolve_path(real_root, "/etc/passwd")
+
+
+def test_missing_and_corrupt_image(temp_mura_dataset):
+    """Verify that FileNotFoundError and RuntimeError are raised for missing/corrupted files."""
+    # 1. Missing image
+    df = pd.DataFrame({"path": ["MURA-v1.1/train/XR_SHOULDER/patient99999/study1_positive/image_nonexistent.png"]})
+    dataset = ImageDataset(df, root_dir=temp_mura_dataset)
+    with pytest.raises(FileNotFoundError, match="not found"):
+        _ = dataset[0]
+        
+    # 2. Corrupted image
+    corrupt_rel_path = "MURA-v1.1/train/XR_SHOULDER/patient00001/study1_positive/image1.png"
+    corrupt_abs_path = Path(temp_mura_dataset) / "train/XR_SHOULDER/patient00001/study1_positive/image1.png"
+    corrupt_abs_path.parent.mkdir(parents=True, exist_ok=True)
+    corrupt_abs_path.write_text("NOT_AN_IMAGE_CONTENT", encoding="utf-8")
+    
+    df_corrupt = pd.DataFrame({"path": [corrupt_rel_path]})
+    dataset_corrupt = ImageDataset(df_corrupt, root_dir=temp_mura_dataset)
+    with pytest.raises(RuntimeError, match="Failed to open/decode"):
+        _ = dataset_corrupt[0]
+
+
+def test_patient_split_leakage():
+    """Verify that split_by_patient ensures complete disjointness without leakage."""
+    from dataset import split_by_patient
+    
+    df = pd.DataFrame({
+        "path": [
+            "MURA-v1.1/train/XR_SHOULDER/patient00001/study1_pos/image1.png",
+            "MURA-v1.1/train/XR_SHOULDER/patient00001/study1_pos/image2.png",
+            "MURA-v1.1/train/XR_SHOULDER/patient00002/study1_neg/image1.png",
+            "MURA-v1.1/train/XR_SHOULDER/patient00003/study1_pos/image1.png",
+        ]
+    })
+    
+    train_df, valid_df = split_by_patient(df, train_ratio=0.5, seed=42)
+    
+    # Extract patient IDs
+    train_patients = set(train_df["patient_id"])
+    valid_patients = set(valid_df["patient_id"])
+    
+    assert train_patients.isdisjoint(valid_patients)
+    assert len(train_patients) + len(valid_patients) == 3
+
+
+def test_label_aggregation_with_conflict():
+    """Verify that conflicting study labels are detected and abnormal-dominant (max) rule is applied."""
+    from embeddings import aggregate_patient_embeddings
+    
+    emb_array = np.array([
+        [1.0, 1.0], [2.0, 2.0]
+    ])
+    
+    rec_df = pd.DataFrame({
+        "image_path": ["img1.png", "img2.png"],
+        "patient_id": ["patient00001", "patient00001"],
+        "study_id": ["study1_positive", "study2_negative"],
+        "label": [1, 0]  # Conflicting study labels!
+    })
+    
+    pat_embs, df_meta = aggregate_patient_embeddings(emb_array, rec_df, pooling="mean")
+    
+    assert len(df_meta) == 1
+    assert df_meta.loc[0, "patient_id"] == "patient00001"
+    # Enforces abnormal-dominant (max) rule -> label should be 1
+    assert df_meta.loc[0, "label"] == 1
+    assert df_meta.loc[0, "label_aggregation_rule"] == "abnormal-dominant"
+
+
+def test_safe_checkpoint_loading():
+    """Verify that validate_checkpoint_path checks format and path traversal correctly."""
+    from utils import validate_checkpoint_path
+    
+    # 1. Invalid extension
+    with tempfile.NamedTemporaryFile(suffix=".exe") as tmp:
+        with pytest.raises(ValueError, match="Invalid checkpoint extension"):
+            validate_checkpoint_path(tmp.name)
+            
+    # 2. Non-existent checkpoint
+    with pytest.raises(FileNotFoundError, match="Checkpoint file not found"):
+        validate_checkpoint_path("models/nonexistent_checkpoint.pth")
+
+
+def test_dataset_mode_behavior(temp_mura_dataset):
+    """Verify that dataset real/mock mode behavior is enforced."""
+    from train import train_dl_pipeline
+    
+    # 1. Invalid Mode Config
+    config_invalid = {
+        "seed": 42,
+        "device": "cpu",
+        "data": {
+            "mode": "invalid_mode",
+            "mura_root": temp_mura_dataset
+        }
+    }
+    with pytest.raises(ValueError, match="Unknown data mode"):
+        train_dl_pipeline(config_invalid)
+        
+    # 2. Real mode with missing mura root
+    config_real_missing = {
+        "seed": 42,
+        "device": "cpu",
+        "data": {
+            "mode": "real",
+            "mura_root": "/tmp/nonexistent_dataset_root_123"
+        }
+    }
+    with pytest.raises(FileNotFoundError, match="MURA dataset root not found"):
+        train_dl_pipeline(config_real_missing)
+
+
+def test_secret_and_config_validation():
+    """Verify that configuration parses without hardcoded sensitive secrets."""
+    from config import load_config
+    
+    config = load_config("configs/deep_learning.yaml")
+    assert "data" in config
+    assert "seed" in config
+    
+    # Check for hardcoded API keys/passwords in config
+    for k, v in config.items():
+        assert "password" not in str(k).lower()
+        assert "key" not in str(k).lower()
+

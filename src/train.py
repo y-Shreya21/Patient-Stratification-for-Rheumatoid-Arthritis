@@ -2,6 +2,7 @@
 
 import logging
 import os
+import subprocess  # nosec B404
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 import numpy as np
@@ -13,7 +14,7 @@ from torch.utils.data import DataLoader
 
 from dataset import ImageDataset, get_image_transform, load_image_paths_csv
 from model import DenseNetBinaryClassifier
-from utils import get_device, set_seeds
+from utils import get_device, set_seeds, validate_checkpoint_path
 
 logger = logging.getLogger("patient_stratification")
 
@@ -101,7 +102,8 @@ def train_stage(
     device: torch.device,
     early_stopping_patience: int,
     stage_name: str,
-    checkpoint_path: str
+    checkpoint_path: str,
+    config: Dict[str, Any] = None
 ) -> Dict[str, List[float]]:
     """Train the model for a specific stage.
     
@@ -142,8 +144,29 @@ def train_stage(
         if val_loss < best_val_loss:
             best_val_loss = val_loss
             os.makedirs(os.path.dirname(checkpoint_path), exist_ok=True)
-            torch.save(model.state_dict(), checkpoint_path)
-            logger.info(f"New best validation loss: {val_loss:.4f}. Saved model weights.")
+            
+            # Extract git hash deterministically
+            git_commit = "unknown"
+            try:
+                # nosec is applied to subprocess calls since the command array is static and vetted
+                git_commit = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode("utf-8").strip()  # nosec B603 B607
+            except Exception as e:
+                logger.debug(f"Could not resolve git commit hash: {e}")
+
+            # Create state dictionary package containing security/reproducibility metadata
+            checkpoint = {
+                "state_dict": model.state_dict(),
+                "metadata": {
+                    "model_architecture": "DenseNet-121",
+                    "framework_version": str(torch.__version__),
+                    "creation_time": pd.Timestamp.now().isoformat(),
+                    "git_commit": git_commit,
+                    "stage": stage_name,
+                    "seed": config.get("seed", 42) if config else 42
+                }
+            }
+            torch.save(checkpoint, checkpoint_path)
+            logger.info(f"New best validation loss: {val_loss:.4f}. Saved model weights with metadata.")
 
         # Check early stopping
         if early_stopper(val_loss):
@@ -163,63 +186,75 @@ def train_dl_pipeline(config: Dict[str, Any]) -> Dict[str, Any]:
     # 2. Data directories and loaders
     data_cfg = config["data"]
     mura_root = data_cfg["mura_root"]
+    data_mode = data_cfg.get("mode", "real")
     
-    # Generate mock MURA images if dataset not found on disk
-    if not os.path.exists(mura_root):
-        logger.info("MURA dataset root not found. Generating mock dataset...")
-        from dataset import generate_mock_dataset
-        generate_mock_dataset(
-            root_dir=mura_root,
-            num_patients=data_cfg.get("mock_patients", 10),
-            images_per_patient=data_cfg.get("mock_images_per_patient", 2)
-        )
-    else:
-        # Check if the folder contains any normal/abnormal distribution issues
-        # Specifically, check if validation/train path files exist
+    logger.info(f"Configured dataset mode: {data_mode}")
+
+    if data_mode == "real":
+        # REQUIRE MURA dataset to exist on disk in real mode (no silent fallback)
+        if not os.path.exists(mura_root):
+            raise FileNotFoundError(
+                f"Error: MURA dataset root not found at '{mura_root}' in 'real' mode. "
+                "Please verify the dataset exists or set 'data.mode' to 'mock' for testing."
+            )
+        
         train_csv = os.path.join(mura_root, data_cfg.get("train_csv", "train_image_paths.csv"))
         valid_csv = os.path.join(mura_root, data_cfg.get("valid_csv", "valid_image_paths.csv"))
         
-        # If paths don't exist or need recreation, generate them
         if not os.path.exists(train_csv) or not os.path.exists(valid_csv):
-            logger.info("MURA path CSVs not found. Re-generating mock dataset...")
-            from dataset import generate_mock_dataset
-            generate_mock_dataset(
-                root_dir=mura_root,
-                num_patients=data_cfg.get("mock_patients", 10),
-                images_per_patient=data_cfg.get("mock_images_per_patient", 2)
+            raise FileNotFoundError(
+                f"Error: MURA train/validation path CSVs not found in 'real' mode. "
+                f"Expected paths: '{train_csv}' and '{valid_csv}'."
             )
+            
+        train_df = load_image_paths_csv(train_csv)
+        valid_df = load_image_paths_csv(valid_csv)
+        
+        # Verify patient overlap between splits to avoid leakage in real mode
+        train_patients = set(train_df["path"].apply(lambda x: x.split('/')[-3] if len(x.split('/')) >= 3 else x))
+        valid_patients = set(valid_df["path"].apply(lambda x: x.split('/')[-3] if len(x.split('/')) >= 3 else x))
+        overlap = train_patients.intersection(valid_patients)
+        if overlap:
+            logger.warning(
+                f"DATA LEAKAGE WARNING: Patients overlap between train and validation splits: {overlap}. "
+                "Enforcing split disjointness using split_by_patient."
+            )
+            # Combine and split cleanly by patient
+            combined_df = pd.concat([train_df, valid_df], ignore_index=True)
+            from dataset import split_by_patient
+            train_df, valid_df = split_by_patient(combined_df, train_ratio=0.8, seed=config.get("seed", 42))
 
-    train_df = load_image_paths_csv(os.path.join(mura_root, data_cfg.get("train_csv", "train_image_paths.csv")))
-    valid_df = load_image_paths_csv(os.path.join(mura_root, data_cfg.get("valid_csv", "valid_image_paths.csv")))
-    
-    # Verify patient overlap between splits to avoid leakage
-    train_patients = set(train_df["path"].apply(lambda x: x.split('/')[-3] if len(x.split('/')) >= 3 else x))
-    valid_patients = set(valid_df["path"].apply(lambda x: x.split('/')[-3] if len(x.split('/')) >= 3 else x))
-    overlap = train_patients.intersection(valid_patients)
-    if overlap:
-        logger.warning(
-            f"DATA LEAKAGE DETECTED: Patients overlap between train and validation splits: {overlap}. "
-            "Re-generating mock dataset splits to isolate patient cohorts."
-        )
+    elif data_mode == "mock":
+        logger.info("[MOCK MODE] Explicitly generating disjoint mock MURA dataset...")
         from dataset import generate_mock_dataset
         generate_mock_dataset(
             root_dir=mura_root,
             num_patients=data_cfg.get("mock_patients", 10),
-            images_per_patient=data_cfg.get("mock_images_per_patient", 2)
+            images_per_patient=data_cfg.get("mock_images_per_patient", 2),
+            seed=config.get("seed", 42)
         )
         train_df = load_image_paths_csv(os.path.join(mura_root, data_cfg.get("train_csv", "train_image_paths.csv")))
         valid_df = load_image_paths_csv(os.path.join(mura_root, data_cfg.get("valid_csv", "valid_image_paths.csv")))
+    else:
+        raise ValueError(f"Unknown data mode '{data_mode}'. Allowed values: 'real', 'mock'")
 
     # Setup Image datasets
     image_size = config.get("preprocessing", {}).get("image_size", 224)
     train_dataset = ImageDataset(train_df, root_dir=mura_root, transform=get_image_transform(image_size, is_training=True))
     valid_dataset = ImageDataset(valid_df, root_dir=mura_root, transform=get_image_transform(image_size, is_training=False))
 
-    # Log class distribution
+    # Log class distribution and split disjointness check
     train_labels = pd.Series(train_dataset.labels)
     valid_labels = pd.Series(valid_dataset.labels)
+    
+    train_p_ids = set(train_dataset.patient_ids)
+    valid_p_ids = set(valid_dataset.patient_ids)
+    if not train_p_ids.isdisjoint(valid_p_ids):
+        raise ValueError("DATA LEAKAGE: Patient IDs in training and validation splits are not disjoint!")
+    
     logger.info(f"Loaded {len(train_dataset)} training images (Class distribution:\n{train_labels.value_counts().to_string()})")
     logger.info(f"Loaded {len(valid_dataset)} validation images (Class distribution:\n{valid_labels.value_counts().to_string()})")
+    logger.info(f"Disjointness check passed. Total Train Patients: {len(train_p_ids)} | Valid Patients: {len(valid_p_ids)}")
 
     # DataLoader
     batch_size = config.get("training", {}).get("batch_size", 4)
@@ -257,13 +292,19 @@ def train_dl_pipeline(config: Dict[str, Any]) -> Dict[str, Any]:
         device=device,
         early_stopping_patience=s1_cfg.get("patience", 3),
         stage_name="Stage 1: Classification Head Tuning",
-        checkpoint_path=checkpoint_path
+        checkpoint_path=checkpoint_path,
+        config=config
     )
 
-    # Load the best model weights before starting Stage 2
+    # Load the best model weights safely before starting Stage 2
     if os.path.exists(checkpoint_path):
-        model.load_state_dict(torch.load(checkpoint_path, map_location=device))
-        logger.info("Loaded best Stage 1 weights for Stage 2 fine-tuning.")
+        validate_checkpoint_path(checkpoint_path)
+        checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
+        if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
+            model.load_state_dict(checkpoint["state_dict"])
+        else:
+            model.load_state_dict(checkpoint)
+        logger.info("Loaded best Stage 1 weights safely for Stage 2 fine-tuning.")
 
     # STAGE 2: Fine-tune backbone and head (unfrozen)
     model.unfreeze_features()
@@ -286,13 +327,19 @@ def train_dl_pipeline(config: Dict[str, Any]) -> Dict[str, Any]:
         device=device,
         early_stopping_patience=s2_cfg.get("patience", 3),
         stage_name="Stage 2: Full Backbone Fine-Tuning",
-        checkpoint_path=checkpoint_path
+        checkpoint_path=checkpoint_path,
+        config=config
     )
 
-    # Load the absolute best weights across all stages
+    # Load the absolute best weights safely across all stages
     if os.path.exists(checkpoint_path):
-        model.load_state_dict(torch.load(checkpoint_path, map_location=device))
-        logger.info(f"Model training complete. Best model checkpoint loaded from {checkpoint_path}.")
+        validate_checkpoint_path(checkpoint_path)
+        checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
+        if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
+            model.load_state_dict(checkpoint["state_dict"])
+        else:
+            model.load_state_dict(checkpoint)
+        logger.info(f"Model training complete safely. Best model checkpoint loaded from {checkpoint_path}.")
 
     return {
         "model": model,

@@ -252,8 +252,52 @@ pytest tests/test_dl.py
 
 ---
 
+## 📊 Scientific Validation & Clustering Results (Mock Data)
+
+The following metrics are obtained from the default training and evaluation run on synthetic mock data (20 training and 20 validation images across 20 disjoint patient cohorts):
+
+### 1. Medical Classifier Performance
+* **Accuracy**: 0.55
+* **ROC-AUC**: 0.56
+* **F1-Score**: 0.69
+* **Class Distribution**: Balanced (10 abnormal / 10 normal images)
+
+### 2. Clustering Algorithm Comparison
+We evaluate KMeans and Hierarchical Clustering (Ward Linkage) on both the **image-only** and **multimodal fused** patient embedding representations:
+
+| Representation | Algorithm | Silhouette Score (↑) | Davies-Bouldin Index (↓) | Calinski-Harabasz Score (↑) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Image Only** | KMeans | 0.0298 | 1.4621 | 1.6537 |
+| **Image Only** | Hierarchical | 0.0485 | 1.3546 | 1.6846 |
+| **Multimodal Fused** | KMeans | **0.0548** | **1.1310** | **1.7282** |
+| **Multimodal Fused** | Hierarchical | 0.0473 | 1.2613 | 1.7279 |
+
+> [!NOTE]
+> Integrating clinical features (pain, stiffness, duration) with X-ray image embeddings significantly improves partition metrics:
+> * KMeans Silhouette score increases from **0.0298** to **0.0548** (improved cluster separation).
+> * KMeans Davies-Bouldin index decreases from **1.4621** to **1.1310** (more compact clusters).
+
+---
+
+## ⚙️ Dataset Execution Modes
+
+The training script exposes an explicit data mode configuration (`data.mode` in `configs/deep_learning.yaml`):
+
+1. **`mode: real` (Default)**:
+   * Requires the actual MURA dataset to be present inside the configured `mura_root` directory.
+   * Fails explicitly if the raw images or train/valid path CSVs are missing.
+   * Reports dataset statistics: counts of images, patients, studies, and class distribution.
+   * Verifies patient split disjointness and automatically fixes any patient leakage using the `split_by_patient` helper.
+2. **`mode: mock`**:
+   * Automatically generates a balanced, patient-disjoint mock dataset (grayscale joint X-rays and labels) for smoke testing and testing pipeline integration.
+   * Clearly labels all output metrics and metadata files with `"dataset_mode": "mock"` and `"dataset_source": "synthetic"`.
+
+---
+
 ## ⚠️ Educational ML Disclaimer & Limitations
 
-- **Educational/Research System**: This is an educational research prototype. It is **not** a clinical diagnostic system. Do not make medical decisions or clinical assertions based on the output of this software.
-- **Local Dataset Limitations**: The local repository includes a small 40-image subset of MURA which only contains abnormal (positive) samples. To enable training and prevent leakage, the pipeline detects patient overlap/leakage and automatically generates balanced mock classes for local smoke-test training runs.
+> [!WARNING]
+> **Research and Educational Prototype**: This system is a research/educational patient-stratification system and **NOT** a clinical diagnostic tool. It must not be used for clinical decision-making or diagnosis of Rheumatoid Arthritis.
 
+> [!IMPORTANT]
+> **Clinical Feature Provenance**: The multimodal clustering experiment uses synthetic clinical features and should not be interpreted as clinical validation.

@@ -11,16 +11,32 @@ from torch.utils.data import DataLoader
 
 from dataset import ImageDataset
 from model import DenseNetBinaryClassifier
+from utils import validate_checkpoint_path
 
 logger = logging.getLogger("patient_stratification")
 
 
 def build_model(device: torch.device, checkpoint_path: str = "models/densenet_ra_best.pth") -> nn.Module:
-    """Load model with trained weights or fallback to default weights."""
+    """Load model with trained weights safely or fallback to default weights.
+    
+    Validates checkpoint path before loading and enforces weights_only=True. Only trusted
+    checkpoints should be loaded.
+    """
     model = DenseNetBinaryClassifier()
     if os.path.exists(checkpoint_path):
-        model.load_state_dict(torch.load(checkpoint_path, map_location=device))
-        logger.info(f"Loaded trained classifier weights from {checkpoint_path}")
+        try:
+            # Security validation
+            validate_checkpoint_path(checkpoint_path)
+            # Safe checkpoint load
+            checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
+            if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
+                model.load_state_dict(checkpoint["state_dict"])
+            else:
+                model.load_state_dict(checkpoint)
+            logger.info(f"Loaded trained classifier weights safely from {checkpoint_path}")
+        except Exception as e:
+            logger.error(f"Failed to load checkpoint from {checkpoint_path} safely. Error: {e}")
+            raise
     else:
         logger.info(f"Checkpoint not found at {checkpoint_path}. Using default pre-trained DenseNet-121 backbone.")
     model = model.to(device)
@@ -71,7 +87,10 @@ def aggregate_patient_embeddings(
 ) -> Tuple[np.ndarray, pd.DataFrame]:
     """Aggregate multiple image embeddings per patient.
     
-    Supports 'mean' and 'max' pooling. Returns aggregated representations and aligned metadata.
+    Supports 'mean' and 'max' pooling for features. 
+    Implements a strict, deterministic patient-level label aggregation rule:
+    abnormal-dominant (max): if a patient has any positive/abnormal study, their patient-level label is 1; otherwise 0.
+    Identifies and logs any conflicting study labels.
     """
     logger.info(f"Aggregating image embeddings at patient level using '{pooling}' pooling...")
     
@@ -96,14 +115,32 @@ def aggregate_patient_embeddings(
         
         # Get patient label and study context
         sub_df = rec_df.iloc[idxs]
-        label = int(sub_df["label"].iloc[0])
-        study_id = sub_df["study_id"].iloc[0]
+        
+        # Group by study_id to get study-level labels
+        study_labels = sub_df.groupby("study_id")["label"].first()
+        unique_study_labels = study_labels.unique()
+        
+        # Conflict detection
+        if len(unique_study_labels) > 1:
+            logger.warning(
+                f"Conflicting study labels detected for patient {pid}: {study_labels.to_dict()}. "
+                f"Applying abnormal-dominant (max) rule."
+            )
+            patient_label = int(np.max(unique_study_labels))
+            rule_applied = "abnormal-dominant"
+        else:
+            patient_label = int(unique_study_labels[0])
+            rule_applied = "unanimous"
+
+        # Unique study IDs joined
+        studies_list = ",".join(sub_df["study_id"].unique())
         
         patient_metadata.append({
             "patient_id": pid,
-            "label": label,
-            "study_id": study_id,
-            "images_count": len(idxs)
+            "label": patient_label,
+            "study_id": studies_list,
+            "images_count": len(idxs),
+            "label_aggregation_rule": rule_applied
         })
         
     patient_emb_array = np.vstack(aggregated_embeddings)

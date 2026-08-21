@@ -1,6 +1,7 @@
 """Script to run the deep-learning and multimodal patient stratification training pipeline."""
 
 import argparse
+import json
 import logging
 import os
 import sys
@@ -12,8 +13,9 @@ import pandas as pd
 import torch
 import torch.nn as nn
 import yaml
+import torchvision
 from sklearn.cluster import KMeans
-from scipy.cluster.hierarchy import dendrogram, linkage, fcluster
+from scipy.cluster.hierarchy import linkage, fcluster
 from sklearn.metrics import silhouette_score, davies_bouldin_score, calinski_harabasz_score
 
 # Add src to path for direct imports and prioritize it over scripts directory
@@ -25,7 +27,7 @@ if src_path not in sys.path:
     sys.path.insert(0, src_path)
 
 from config import load_config
-from dataset import ImageDataset, get_image_transform, load_image_paths_csv
+from dataset import ImageDataset, get_image_transform, load_image_paths_csv, safe_resolve_path
 from model import DenseNetBinaryClassifier
 from train import train_dl_pipeline
 from evaluate import evaluate_model, plot_training_history
@@ -33,6 +35,7 @@ from embeddings import run_embedding_extraction, aggregate_patient_embeddings, M
 from gradcam import generate_gradcam_visualizations
 import visualization as viz
 from utils import get_device, set_seeds, setup_logging
+from data_validation import validate_dataset
 
 logger = logging.getLogger("patient_stratification")
 
@@ -72,6 +75,7 @@ def prepare_clinical_data_for_patients(
             if isinstance(row, pd.DataFrame):
                 row = row.iloc[0]
             feats = row[feature_cols].to_dict()
+            feats["data_source"] = "synthetic"  # Mark provenance explicitly
         else:
             # Fallback mock values
             feats = {
@@ -83,7 +87,8 @@ def prepare_clinical_data_for_patients(
                 "obesity": np.random.choice([0, 1], p=[0.75, 0.25]),
                 "depression": np.random.choice([0, 1], p=[0.8, 0.2]),
                 "smoker": np.random.choice([0, 1], p=[0.85, 0.15]),
-                "disease_duration_years": np.random.uniform(0.5, 20.0)
+                "disease_duration_years": np.random.uniform(0.5, 20.0),
+                "data_source": "generated_fallback"  # Mark provenance explicitly
             }
         feats["patient_id"] = pid_str
         clinical_features.append(feats)
@@ -98,7 +103,10 @@ def perform_clustering_comparison(
     output_dir: str = "artifacts",
     seed: int = 42
 ) -> pd.DataFrame:
-    """Run KMeans and Hierarchical clustering on multiple representations and compare quality."""
+    """Run KMeans and Hierarchical clustering on multiple representations and compare quality.
+    
+    Evaluates both algorithms across Silhouette, Davies-Bouldin, and Calinski-Harabasz metrics.
+    """
     results = pd.DataFrame({"patient_id": patient_ids})
     comparison_metrics = []
 
@@ -117,28 +125,84 @@ def perform_clustering_comparison(
         hc_labels = fcluster(Z, t=n_clusters, criterion="maxclust")
         results[f"cluster_hierarchical_{name}"] = hc_labels
 
-        # Calculate scores
-        sil = silhouette_score(X, km_labels)
-        db = davies_bouldin_score(X, km_labels)
-        ch = calinski_harabasz_score(X, km_labels)
+        # Calculate scores for KMeans
+        km_sil = silhouette_score(X, km_labels)
+        km_db = davies_bouldin_score(X, km_labels)
+        km_ch = calinski_harabasz_score(X, km_labels)
+
+        # Calculate scores for Hierarchical
+        hc_sil = silhouette_score(X, hc_labels - 1)
+        hc_db = davies_bouldin_score(X, hc_labels - 1)
+        hc_ch = calinski_harabasz_score(X, hc_labels - 1)
 
         comparison_metrics.append({
             "representation": name,
-            "silhouette_score": float(sil),
-            "davies_bouldin_index": float(db),
-            "calinski_harabasz_score": float(ch)
+            "kmeans": {
+                "silhouette_score": float(km_sil),
+                "davies_bouldin_index": float(km_db),
+                "calinski_harabasz_score": float(km_ch)
+            },
+            "hierarchical": {
+                "silhouette_score": float(hc_sil),
+                "davies_bouldin_index": float(hc_db),
+                "calinski_harabasz_score": float(hc_ch)
+            }
         })
 
         logger.info(
             f"Clustering {name} (KMeans) -> "
-            f"Silhouette: {sil:.4f} | DB Index: {db:.4f} | CH Score: {ch:.2f}"
+            f"Silhouette: {km_sil:.4f} | DB Index: {km_db:.4f} | CH Score: {km_ch:.2f}"
+        )
+        logger.info(
+            f"Clustering {name} (Hierarchical) -> "
+            f"Silhouette: {hc_sil:.4f} | DB Index: {hc_db:.4f} | CH Score: {hc_ch:.2f}"
         )
 
     # Save metric comparisons
-    with open(os.path.join(output_dir, "clustering_comparison_metrics.json"), "w") as f:
-        yaml.dump(comparison_metrics, f, default_flow_style=False)
+    comparison_path = os.path.join(output_dir, "clustering_comparison_metrics.json")
+    with open(comparison_path, "w", encoding="utf-8") as f:
+        json.dump(comparison_metrics, f, indent=4)
         
     return results
+
+
+def save_run_metadata(config: dict, device_name: str, output_dir: str):
+    """Save training run metadata for scientific reproducibility and security auditing."""
+    import subprocess  # nosec B404
+    from datetime import datetime, timezone
+    
+    git_commit = "unknown"
+    try:
+        # nosec is applied to subprocess calls since the command array is static and vetted
+        git_commit = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode("utf-8").strip()  # nosec B603 B607
+    except Exception as e:
+        logger.debug(f"Could not resolve git commit hash: {e}")
+        
+    # Sanitize config to remove local absolute paths
+    safe_config = {}
+    for k, v in config.items():
+        if isinstance(v, dict):
+            safe_config[k] = {sk: (os.path.basename(str(sv)) if "filepath" in sk or "root" in sk or "dir" in sk else sv) for sk, sv in v.items()}
+        else:
+            safe_config[k] = v
+            
+    metadata = {
+        "random_seed": config.get("seed", 42),
+        "python_version": sys.version.split()[0],
+        "pytorch_version": str(torch.__version__),
+        "torchvision_version": str(torchvision.__version__),
+        "device": str(device_name),
+        "git_commit": git_commit,
+        "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "configuration": safe_config,
+        "dataset_mode": config["data"].get("mode", "real"),
+        "dataset_source": "synthetic" if config["data"].get("mode", "real") == "mock" else "MURA"
+    }
+    
+    path = os.path.join(output_dir, "run_metadata.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(metadata, f, indent=4)
+    logger.info(f"Run metadata saved safely to {path}")
 
 
 def main():
@@ -160,6 +224,13 @@ def main():
 
     # Setup Logging to outputs/logs/pipeline.log and console
     setup_logging(output_dir)
+
+    logger.info("==================================================")
+    logger.info("STAGE 0: Dataset Validation and Security Auditing")
+    logger.info("==================================================")
+    
+    # Run verification check on raw/mock dataset
+    validate_dataset(config)
 
     logger.info("==================================================")
     logger.info("STAGE 1 & 2: DenseNet-121 Training and Fine-Tuning")
@@ -184,6 +255,16 @@ def main():
     eval_metrics = evaluate_model(model, valid_loader, device, output_dir=output_dir)
     logger.info(f"Accuracy: {eval_metrics['accuracy']:.4f} | ROC-AUC: {eval_metrics['roc_auc']:.4f}")
 
+    # Inject dataset mode/source parameters into metrics JSON for validation integrity
+    metrics_path = os.path.join(output_dir, "metrics.json")
+    if os.path.exists(metrics_path):
+        with open(metrics_path, "r", encoding="utf-8") as f:
+            metrics_data = json.load(f)
+        metrics_data["dataset_mode"] = config["data"].get("mode", "real")
+        metrics_data["dataset_source"] = "synthetic" if config["data"].get("mode", "real") == "mock" else "MURA"
+        with open(metrics_path, "w", encoding="utf-8") as f:
+            json.dump(metrics_data, f, indent=4)
+
     logger.info("==================================================")
     logger.info("STAGE 4: RA-Specific Embedding Extraction")
     logger.info("==================================================")
@@ -201,7 +282,7 @@ def main():
     logger.info("STAGE 5: Patient-Level Aggregation")
     logger.info("==================================================")
     
-    # Mean-pool image embeddings per patient
+    # Pool image embeddings per patient
     pat_embs, pat_meta = aggregate_patient_embeddings(img_embs, img_meta, pooling="mean")
     np.save(os.path.join(output_dir, "patient_embeddings.npy"), pat_embs)
     pat_meta.to_csv(os.path.join(output_dir, "patient_embedding_metadata.csv"), index=False)
@@ -214,10 +295,24 @@ def main():
     # Load and align clinical features with the patients present in our subset
     patient_ids = pat_meta["patient_id"].tolist()
     clinical_filepath = config["data"].get("clinical_filepath", "data/processed/multimodal_patient_data.csv")
+    
+    # Provenance warning for synthetic clinical features
+    if os.path.exists(clinical_filepath):
+        clinical_df = pd.read_csv(clinical_filepath)
+        is_synthetic = True
+        if "data_source" in clinical_df.columns:
+            is_synthetic = "synthetic" in [s.lower() for s in clinical_df["data_source"].unique()]
+            
+        if is_synthetic:
+            logger.warning(
+                "WARNING: The multimodal experiment uses synthetic clinical features "
+                "and should not be interpreted as clinical validation."
+            )
+            
     clinical_df = prepare_clinical_data_for_patients(patient_ids, clinical_filepath)
     
-    # Select feature columns (excluding ID)
-    feature_cols = [c for c in clinical_df.columns if c != "patient_id"]
+    # Select feature columns (excluding ID and source)
+    feature_cols = [c for c in clinical_df.columns if c not in ["patient_id", "data_source"]]
     X_clinical = clinical_df[feature_cols].values.astype(np.float32)
 
     # Standardize clinical features
@@ -294,25 +389,20 @@ def main():
     logger.info("STAGE 8: Grad-CAM Heatmap Explainability")
     logger.info("==================================================")
     
-    mura_root = config["data"]["mura_root"]
     # Choose 3 images for explanation
+    mura_root = config["data"]["mura_root"]
     example_paths = img_meta["image_path"].head(3).tolist()
     for idx, path in enumerate(example_paths):
         # Image paths are written relative to parent data root or absolute
-        full_path = os.path.join(mura_root, path)
-        if Path(path).parts[0] == Path(mura_root).name:
-            strip_path = os.path.join(*Path(path).parts[1:])
-            full_path = os.path.join(mura_root, strip_path)
-            
-        if not os.path.exists(full_path) and os.path.exists(path):
-            full_path = path
-
         try:
+            full_path = safe_resolve_path(mura_root, path)
             logger.info(f"Generating Grad-CAM for image: {full_path}")
-            generate_gradcam_visualizations(model, full_path, output_dir=os.path.join(output_dir, "gradcam"), device=device)
+            generate_gradcam_visualizations(model, str(full_path), output_dir=os.path.join(output_dir, "gradcam"), device=device)
         except Exception as e:
             logger.error(f"Failed to generate Grad-CAM for {path}: {e}")
 
+    # 9. Save Run Metadata
+    save_run_metadata(config, device, output_dir)
     logger.info("Deep learning stratification pipeline executed successfully.")
 
 

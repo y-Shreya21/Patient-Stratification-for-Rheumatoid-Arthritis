@@ -10,23 +10,25 @@ readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 dependencies = [
-    "numpy>=1.20.0",
-    "pandas>=1.5.0",
-    "scikit-learn>=1.0.0",
-    "scipy>=1.9.0",
-    "matplotlib>=3.5.0",
-    "seaborn>=0.12.0",
-    "umap-learn>=0.5.0",
-    "pyyaml>=6.0",
-    "kmodes>=0.12.2",
-    "torch>=2.0.0",
-    "torchvision>=0.15.0",
-    "opencv-python>=4.5.0",
+    "numpy==2.3.5",
+    "pandas==2.3.3",
+    "scikit-learn==1.9.0",
+    "scipy==1.16.3",
+    "matplotlib==3.10.7",
+    "seaborn==0.13.2",
+    "umap-learn==0.5.9.post2",
+    "pyyaml==6.0.3",
+    "kmodes==0.12.2",
+    "torch==2.9.1",
+    "torchvision==0.24.1",
+    "opencv-python==4.12.0.86",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0.0",
+    "pytest==9.1.1",
+    "bandit==1.8.2",
+    "pip-audit==2.8.0",
 ]
 
 [tool.setuptools]
@@ -48,5 +50,6 @@ py-modules = [
     "train",
     "evaluate",
     "embeddings",
-    "gradcam"
+    "gradcam",
+    "data_validation"
 ]

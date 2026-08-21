@@ -19,5 +19,7 @@
             0,
             10
         ]
-    ]
+    ],
+    "dataset_mode": "mock",
+    "dataset_source": "synthetic"
 }

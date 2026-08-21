@@ -59,3 +59,22 @@ def get_device(device_name: str = "cpu") -> torch.device:
     if name == "mps" and hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
         return torch.device("mps")
     return torch.device("cpu")
+
+
+def validate_checkpoint_path(checkpoint_path: str) -> None:
+    """Validate model checkpoint file path for security.
+    
+    Ensures file exists, is a valid file, and has allowed model checkpoint extensions.
+    Only trusted checkpoints from verified sources should be loaded.
+    """
+    path = Path(checkpoint_path).resolve()
+    
+    if path.suffix not in [".pth", ".pt"]:
+        raise ValueError(f"Security error: Invalid checkpoint extension '{path.suffix}'. Only .pth and .pt are allowed.")
+        
+    if not path.exists():
+        raise FileNotFoundError(f"Checkpoint file not found: {checkpoint_path}")
+        
+    if not path.is_file():
+        raise ValueError(f"Checkpoint path is not a valid file: {checkpoint_path}")
+
