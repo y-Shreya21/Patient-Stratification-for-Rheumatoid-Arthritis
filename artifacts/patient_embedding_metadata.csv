@@ -1,0 +1,11 @@
+patient_id,label,study_id,images_count
+patient00001,0,study1_negative,2
+patient00002,1,study1_positive,2
+patient00003,0,study1_negative,2
+patient00004,1,study1_positive,2
+patient00005,0,study1_negative,2
+patient00006,1,study1_positive,2
+patient00007,0,study1_negative,2
+patient00008,1,study1_positive,2
+patient00009,0,study1_negative,2
+patient00010,1,study1_positive,2

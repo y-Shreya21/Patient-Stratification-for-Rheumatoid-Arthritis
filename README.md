@@ -166,3 +166,94 @@ The interactive dashboard (built with HTML5, CSS, and Chart.js) features:
 - **`outputs/feature_statistics.csv`**: Feature importance metrics.
 - **`outputs/cluster_visualization.png`** / **`outputs/umap_visualization.png`**: Static scatter plots.
 - **`outputs/dashboard_data.json`**: Complete dataset mapped for the dashboard.
+
+---
+
+## 🧠 Deep-Learning & Multimodal Extension
+
+We have extended the patient stratification platform by integrating joint X-ray image analysis using deep learning and fusing it with clinical observations.
+
+### 1. Multimodal Architecture Pipeline
+Below is the data flow of the deep-learning and multimodal integration:
+
+```mermaid
+graph TD
+    A["MURA Joint X-Ray Image"] --> B["DenseNet-121 Backbone (Pre-trained)"]
+    B --> C["Stage 1: Classifier Head Tuning (lr=1e-3, Frozen Conv)"]
+    C --> D["Stage 2: Full Backbone Fine-Tuning (lr=1e-5)"]
+    D --> E["1024-D RA-Specific Embeddings"]
+    E --> F["Patient-Level Aggregation (Mean Pooling)"]
+    G["Clinical Features"] --> H["MLP Clinical Encoder (128-D Projection)"]
+    F --> I["Concatenation (1152-D Feature Vector)"]
+    H --> I
+    I --> J["Fusion Projection Layer (256-D Representation)"]
+    J --> K["Fused Patient Representation"]
+    K --> L["Segmentation (KMeans & Hierarchical Clustering)"]
+    L --> M["2D PCA & UMAP Visualizations"]
+    D --> N["Grad-CAM Joint Activation Heatmap Overlay"]
+```
+
+### 2. Pipeline Components
+
+#### A. DenseNet-121 Transfer Learning & Fine-Tuning
+We implement a two-stage training loop on the MURA bone X-ray dataset:
+- **Stage 1 (Head Tuning)**: We freeze the DenseNet feature extractor and train only a custom classification head (`Linear -> ReLU -> Dropout -> Linear -> BCEWithLogitsLoss`) at a learning rate of `1e-3` to differentiate normal (0) from abnormal (1) joint states.
+- **Stage 2 (Fine-Tuning)**: We unfreeze the backbone and fine-tune the entire model at a significantly lower learning rate of `1e-5` to align the feature representations with RA diagnostic markers.
+
+#### B. RA-Specific Image Embeddings & Aggregation
+After fine-tuning, we extract the 1024-dimensional feature representation from the global average pooling layer. If a patient has multiple joint X-rays, their representations are collapsed into a single patient-level embedding using **mean pooling**, preserving patient ID alignments.
+
+#### C. Multimodal Fusion (Clinical + Image)
+To combine medical images with clinical readings:
+1. Clinical features are normalized and processed through a **Multi-Layer Perceptron (MLP) clinical encoder** to project them into a 128-dimensional clinical embedding space.
+2. The 1024-D aggregated image embedding and the 128-D clinical embedding are concatenated (1152-D).
+3. The concatenated vector is passed through a **fusion projection layer** to produce a unified 256-dimensional patient representation.
+
+#### D. Patient Stratification & Comparison
+We compare the clustering quality of image-only embeddings against the multimodal fused representation using **KMeans** and **Hierarchical Clustering** across Silhouette, Davies-Bouldin, and Calinski-Harabasz metrics.
+
+#### E. Grad-CAM Explainability
+To provide visual interpretability of model predictions, we implement **Grad-CAM (Gradient-weighted Class Activation Mapping)**. Grad-CAM records gradients flowing into the final convolutional layer of DenseNet-121 (`denseblock4.denselayer16.conv2`) to project a localized heatmap of joint regions that contributed most to the prediction (abnormal vs. normal), saving the resulting overlays to disk.
+
+---
+
+## 🚀 How to Run the Deep-Learning Pipeline
+
+### 1. Execution
+To run the end-to-end deep learning training, embedding extraction, multimodal fusion, clustering, and Grad-CAM generation:
+
+```bash
+python scripts/train_dl.py --config configs/deep_learning.yaml
+```
+
+This generates all outputs under the `artifacts/` folder.
+
+### 2. Verification via Tests
+Run the PyTest unit tests covering dataset shapes, model predictions, patient pooling aggregation, multimodal fusion layers, and Grad-CAM:
+
+```bash
+pytest tests/test_dl.py
+```
+
+---
+
+## 📊 Deep Learning Deliverables in `artifacts/`
+
+- **`artifacts/densenet_ra_best.pth`**: Saved best classifier model checkpoint.
+- **`artifacts/metrics.json`**: Classifier validation metrics (Accuracy, Sensitivity, Specificity, F1, ROC-AUC).
+- **`artifacts/training_curves.png`**: Loss and accuracy curves across both training stages.
+- **`artifacts/confusion_matrix.png`** / **`roc_curve.png`**: Classifier diagnostics plots.
+- **`artifacts/image_embeddings.npy`** / **`image_embedding_metadata.csv`**: Extracted image features and path mappings.
+- **`artifacts/patient_embeddings.npy`** / **`patient_embeddings_multimodal.npy`**: Aggregated image-only and clinical-image fused representations.
+- **`artifacts/patient_clusters_deep_learning.csv`**: Multimodal patient cluster assignments.
+- **`artifacts/clustering_comparison_metrics.json`**: Scoring comparison between image-only and multimodal representations.
+- **`artifacts/patient_clusters_pca_dl.png`** / **`patient_clusters_umap_dl.png`**: 2D scatter plots of multimodal patient clusters.
+- **`artifacts/gradcam/`**: Overlay heatmap images illustrating regions driving abnormal classifications.
+
+---
+
+## ⚠️ Educational ML Disclaimer & Limitations
+
+- **Educational/Research System**: This is an educational research prototype. It is **not** a clinical diagnostic system. Do not make medical decisions or clinical assertions based on the output of this software.
+- **Local Dataset Limitations**: The local repository includes a small 40-image subset of MURA which only contains abnormal (positive) samples. To enable training and prevent leakage, the pipeline detects patient overlap/leakage and automatically generates balanced mock classes for local smoke-test training runs.
+

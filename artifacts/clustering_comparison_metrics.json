@@ -1,0 +1,8 @@
+- calinski_harabasz_score: 1.6537302065234072
+  davies_bouldin_index: 1.4620988006609914
+  representation: image_only
+  silhouette_score: 0.02983366884291172
+- calinski_harabasz_score: 1.7281700285028456
+  davies_bouldin_index: 1.1310386836964659
+  representation: multimodal
+  silhouette_score: 0.054808326065540314

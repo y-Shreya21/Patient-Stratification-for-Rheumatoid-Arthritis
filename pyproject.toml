@@ -19,6 +19,9 @@ dependencies = [
     "umap-learn>=0.5.0",
     "pyyaml>=6.0",
     "kmodes>=0.12.2",
+    "torch>=2.0.0",
+    "torchvision>=0.15.0",
+    "opencv-python>=4.5.0",
 ]
 
 [project.optional-dependencies]
@@ -39,5 +42,11 @@ py-modules = [
     "visualization",
     "pipeline",
     "config",
-    "utils"
+    "utils",
+    "dataset",
+    "model",
+    "train",
+    "evaluate",
+    "embeddings",
+    "gradcam"
 ]

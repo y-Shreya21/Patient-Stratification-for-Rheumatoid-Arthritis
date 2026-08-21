@@ -1,0 +1,40 @@
+# Configuration for Rheumatoid Arthritis Deep Learning & Multimodal Pipeline
+
+seed: 42
+device: cpu # Will automatically fallback to cuda/mps in code if available
+
+data:
+  mura_root: "data/raw/MURA-v1.1"
+  train_csv: "train_image_paths.csv"
+  valid_csv: "valid_image_paths.csv"
+  clinical_filepath: "data/raw/clinical_data.csv"
+  processed_dir: "data/processed"
+  mock_patients: 10
+  mock_images_per_patient: 2
+
+preprocessing:
+  image_size: 224
+  normalize: true
+
+training:
+  batch_size: 4
+  dropout: 0.5
+  stage1:
+    epochs: 5
+    lr: 0.001
+    weight_decay: 0.00001
+    patience: 3
+  stage2:
+    epochs: 5
+    lr: 0.00001
+    weight_decay: 0.00001
+    patience: 3
+
+clustering:
+  algorithm: kmeans
+  n_clusters: 4
+  seed: 42
+
+output:
+  dir: "artifacts"
+  models_dir: "models"

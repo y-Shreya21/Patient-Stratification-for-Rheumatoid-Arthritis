@@ -1,0 +1,209 @@
+2026-08-21 16:37:18,678 - patient_stratification - INFO - ==================================================
+2026-08-21 16:37:18,678 - patient_stratification - INFO - STAGE 1 & 2: DenseNet-121 Training and Fine-Tuning
+2026-08-21 16:37:18,678 - patient_stratification - INFO - ==================================================
+2026-08-21 16:37:18,683 - patient_stratification - INFO - Running deep-learning training on device: cpu
+2026-08-21 16:37:32,578 - patient_stratification - INFO - ==================================================
+2026-08-21 16:37:32,579 - patient_stratification - INFO - STAGE 1 & 2: DenseNet-121 Training and Fine-Tuning
+2026-08-21 16:37:32,579 - patient_stratification - INFO - ==================================================
+2026-08-21 16:37:32,582 - patient_stratification - INFO - Running deep-learning training on device: cpu
+2026-08-21 16:37:32,600 - patient_stratification - WARNING - DATA LEAKAGE DETECTED: Patients overlap between train and validation splits: {'patient00005', 'patient00007', 'patient00006', 'patient00009', 'patient00002', 'patient00003', 'patient00008', 'patient00010', 'patient00004', 'patient00001'}. Re-generating mock dataset splits to isolate patient cohorts.
+2026-08-21 16:37:47,028 - patient_stratification - INFO - ==================================================
+2026-08-21 16:37:47,029 - patient_stratification - INFO - STAGE 1 & 2: DenseNet-121 Training and Fine-Tuning
+2026-08-21 16:37:47,029 - patient_stratification - INFO - ==================================================
+2026-08-21 16:37:47,032 - patient_stratification - INFO - Running deep-learning training on device: cpu
+2026-08-21 16:37:47,049 - patient_stratification - WARNING - DATA LEAKAGE DETECTED: Patients overlap between train and validation splits: {'patient00008', 'patient00005', 'patient00002', 'patient00007', 'patient00006', 'patient00010', 'patient00004', 'patient00009', 'patient00003', 'patient00001'}. Re-generating mock dataset splits to isolate patient cohorts.
+2026-08-21 16:37:47,470 - patient_stratification - INFO - Loaded 20 training images (Class distribution:
+0    10
+1    10)
+2026-08-21 16:37:47,470 - patient_stratification - INFO - Loaded 20 validation images (Class distribution:
+0    10
+1    10)
+2026-08-21 16:37:47,660 - patient_stratification - INFO - Starting Stage 1: Classification Head Tuning (max epochs: 5)...
+2026-08-21 16:37:49,820 - patient_stratification - INFO - Epoch 01/05 | Train Loss: 0.7791 | Train Acc: 0.4000 | Val Loss: 0.7185 | Val Acc: 0.5000
+2026-08-21 16:37:49,894 - patient_stratification - INFO - New best validation loss: 0.7185. Saved model weights.
+2026-08-21 16:37:52,037 - patient_stratification - INFO - Epoch 02/05 | Train Loss: 0.7987 | Train Acc: 0.5000 | Val Loss: 0.6908 | Val Acc: 0.6000
+2026-08-21 16:37:52,248 - patient_stratification - INFO - New best validation loss: 0.6908. Saved model weights.
+2026-08-21 16:37:54,368 - patient_stratification - INFO - Epoch 03/05 | Train Loss: 0.7010 | Train Acc: 0.6000 | Val Loss: 0.6890 | Val Acc: 0.5500
+2026-08-21 16:37:54,469 - patient_stratification - INFO - New best validation loss: 0.6890. Saved model weights.
+2026-08-21 16:37:56,707 - patient_stratification - INFO - Epoch 04/05 | Train Loss: 0.7899 | Train Acc: 0.4000 | Val Loss: 0.6935 | Val Acc: 0.5000
+2026-08-21 16:37:59,164 - patient_stratification - INFO - Epoch 05/05 | Train Loss: 0.7597 | Train Acc: 0.5000 | Val Loss: 0.7049 | Val Acc: 0.5500
+2026-08-21 16:37:59,236 - patient_stratification - INFO - Loaded best Stage 1 weights for Stage 2 fine-tuning.
+2026-08-21 16:37:59,238 - patient_stratification - INFO - Starting Stage 2: Full Backbone Fine-Tuning (max epochs: 5)...
+2026-08-21 16:38:03,990 - patient_stratification - INFO - Epoch 01/05 | Train Loss: 0.6959 | Train Acc: 0.5500 | Val Loss: 0.6929 | Val Acc: 0.5500
+2026-08-21 16:38:04,058 - patient_stratification - INFO - New best validation loss: 0.6929. Saved model weights.
+2026-08-21 16:38:08,112 - patient_stratification - INFO - Epoch 02/05 | Train Loss: 0.5815 | Train Acc: 0.7000 | Val Loss: 0.6956 | Val Acc: 0.5500
+2026-08-21 16:38:11,953 - patient_stratification - INFO - Epoch 03/05 | Train Loss: 0.7214 | Train Acc: 0.5000 | Val Loss: 0.6913 | Val Acc: 0.5500
+2026-08-21 16:38:12,002 - patient_stratification - INFO - New best validation loss: 0.6913. Saved model weights.
+2026-08-21 16:38:17,269 - patient_stratification - INFO - Epoch 04/05 | Train Loss: 0.8324 | Train Acc: 0.3500 | Val Loss: 0.6916 | Val Acc: 0.5500
+2026-08-21 16:38:23,060 - patient_stratification - INFO - Epoch 05/05 | Train Loss: 0.7379 | Train Acc: 0.4500 | Val Loss: 0.6888 | Val Acc: 0.5500
+2026-08-21 16:38:23,122 - patient_stratification - INFO - New best validation loss: 0.6888. Saved model weights.
+2026-08-21 16:38:23,194 - patient_stratification - INFO - Model training complete. Best model checkpoint loaded from models/densenet_ra_best.pth.
+2026-08-21 16:38:23,201 - patient_stratification - INFO - Plotting training loss and accuracy curves...
+2026-08-21 16:38:23,756 - patient_stratification - INFO - Training curves saved to artifacts/training_curves.png
+2026-08-21 16:38:23,756 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:23,756 - patient_stratification - INFO - STAGE 3: Medical-ML Performance Evaluation
+2026-08-21 16:38:23,756 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:25,057 - patient_stratification - INFO - Evaluation metrics saved to artifacts/metrics.json
+2026-08-21 16:38:25,397 - patient_stratification - INFO - Accuracy: 0.5500 | ROC-AUC: 0.5600
+2026-08-21 16:38:25,398 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:25,398 - patient_stratification - INFO - STAGE 4: RA-Specific Embedding Extraction
+2026-08-21 16:38:25,398 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:25,408 - patient_stratification - INFO - Extracting image embeddings for 20 images...
+2026-08-21 16:38:28,062 - patient_stratification - INFO - Saved 20 image embeddings to artifacts/image_embeddings.npy.
+2026-08-21 16:38:28,062 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:28,062 - patient_stratification - INFO - STAGE 5: Patient-Level Aggregation
+2026-08-21 16:38:28,062 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:28,062 - patient_stratification - INFO - Aggregating image embeddings at patient level using 'mean' pooling...
+2026-08-21 16:38:28,068 - patient_stratification - INFO - Aggregated 20 images into 10 patient representations.
+2026-08-21 16:38:28,069 - patient_stratification - INFO - Saved 10 patient aggregated embeddings.
+2026-08-21 16:38:28,069 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:28,069 - patient_stratification - INFO - STAGE 6: Clinical Data + Multimodal Fusion
+2026-08-21 16:38:28,069 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:28,083 - patient_stratification - INFO - Successfully completed clinical-image multimodal fusion.
+2026-08-21 16:38:28,083 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:28,083 - patient_stratification - INFO - STAGE 7: Patient Clustering and Visualization
+2026-08-21 16:38:28,083 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:28,192 - patient_stratification - INFO - Clustering image_only (KMeans) -> Silhouette: 0.0298 | DB Index: 1.4621 | CH Score: 1.65
+2026-08-21 16:38:28,206 - patient_stratification - INFO - Clustering multimodal (KMeans) -> Silhouette: 0.0548 | DB Index: 1.1310 | CH Score: 1.73
+2026-08-21 16:38:28,209 - patient_stratification - INFO - Saved clusters to artifacts/patient_clusters_deep_learning.csv
+2026-08-21 16:38:35,158 - patient_stratification - INFO - ==================================================
+2026-08-21 16:38:35,159 - patient_stratification - INFO - STAGE 8: Grad-CAM Heatmap Explainability
+2026-08-21 16:38:35,159 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:02,871 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:02,871 - patient_stratification - INFO - STAGE 1 & 2: DenseNet-121 Training and Fine-Tuning
+2026-08-21 16:47:02,871 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:02,875 - patient_stratification - INFO - Running deep-learning training on device: cpu
+2026-08-21 16:47:02,898 - patient_stratification - WARNING - DATA LEAKAGE DETECTED: Patients overlap between train and validation splits: {'patient00005', 'patient00002', 'patient00003', 'patient00009', 'patient00008', 'patient00010', 'patient00007', 'patient00004', 'patient00001', 'patient00006'}. Re-generating mock dataset splits to isolate patient cohorts.
+2026-08-21 16:47:03,346 - patient_stratification - INFO - Loaded 20 training images (Class distribution:
+0    10
+1    10)
+2026-08-21 16:47:03,346 - patient_stratification - INFO - Loaded 20 validation images (Class distribution:
+0    10
+1    10)
+2026-08-21 16:47:03,534 - patient_stratification - INFO - Starting Stage 1: Classification Head Tuning (max epochs: 5)...
+2026-08-21 16:47:05,689 - patient_stratification - INFO - Epoch 01/05 | Train Loss: 0.7791 | Train Acc: 0.4000 | Val Loss: 0.7185 | Val Acc: 0.5000
+2026-08-21 16:47:05,787 - patient_stratification - INFO - New best validation loss: 0.7185. Saved model weights.
+2026-08-21 16:47:07,972 - patient_stratification - INFO - Epoch 02/05 | Train Loss: 0.7987 | Train Acc: 0.5000 | Val Loss: 0.6908 | Val Acc: 0.6000
+2026-08-21 16:47:08,256 - patient_stratification - INFO - New best validation loss: 0.6908. Saved model weights.
+2026-08-21 16:47:10,477 - patient_stratification - INFO - Epoch 03/05 | Train Loss: 0.7010 | Train Acc: 0.6000 | Val Loss: 0.6890 | Val Acc: 0.5500
+2026-08-21 16:47:10,528 - patient_stratification - INFO - New best validation loss: 0.6890. Saved model weights.
+2026-08-21 16:47:12,774 - patient_stratification - INFO - Epoch 04/05 | Train Loss: 0.7899 | Train Acc: 0.4000 | Val Loss: 0.6935 | Val Acc: 0.5000
+2026-08-21 16:47:14,827 - patient_stratification - INFO - Epoch 05/05 | Train Loss: 0.7597 | Train Acc: 0.5000 | Val Loss: 0.7049 | Val Acc: 0.5500
+2026-08-21 16:47:14,886 - patient_stratification - INFO - Loaded best Stage 1 weights for Stage 2 fine-tuning.
+2026-08-21 16:47:14,888 - patient_stratification - INFO - Starting Stage 2: Full Backbone Fine-Tuning (max epochs: 5)...
+2026-08-21 16:47:18,725 - patient_stratification - INFO - Epoch 01/05 | Train Loss: 0.6959 | Train Acc: 0.5500 | Val Loss: 0.6929 | Val Acc: 0.5500
+2026-08-21 16:47:18,786 - patient_stratification - INFO - New best validation loss: 0.6929. Saved model weights.
+2026-08-21 16:47:22,647 - patient_stratification - INFO - Epoch 02/05 | Train Loss: 0.5815 | Train Acc: 0.7000 | Val Loss: 0.6956 | Val Acc: 0.5500
+2026-08-21 16:47:26,320 - patient_stratification - INFO - Epoch 03/05 | Train Loss: 0.7214 | Train Acc: 0.5000 | Val Loss: 0.6913 | Val Acc: 0.5500
+2026-08-21 16:47:26,379 - patient_stratification - INFO - New best validation loss: 0.6913. Saved model weights.
+2026-08-21 16:47:30,148 - patient_stratification - INFO - Epoch 04/05 | Train Loss: 0.8324 | Train Acc: 0.3500 | Val Loss: 0.6916 | Val Acc: 0.5500
+2026-08-21 16:47:33,966 - patient_stratification - INFO - Epoch 05/05 | Train Loss: 0.7379 | Train Acc: 0.4500 | Val Loss: 0.6888 | Val Acc: 0.5500
+2026-08-21 16:47:34,016 - patient_stratification - INFO - New best validation loss: 0.6888. Saved model weights.
+2026-08-21 16:47:34,075 - patient_stratification - INFO - Model training complete. Best model checkpoint loaded from models/densenet_ra_best.pth.
+2026-08-21 16:47:34,080 - patient_stratification - INFO - Plotting training loss and accuracy curves...
+2026-08-21 16:47:34,356 - patient_stratification - INFO - Training curves saved to artifacts/training_curves.png
+2026-08-21 16:47:34,356 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:34,356 - patient_stratification - INFO - STAGE 3: Medical-ML Performance Evaluation
+2026-08-21 16:47:34,356 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:35,306 - patient_stratification - INFO - Evaluation metrics saved to artifacts/metrics.json
+2026-08-21 16:47:35,506 - patient_stratification - INFO - Accuracy: 0.5500 | ROC-AUC: 0.5600
+2026-08-21 16:47:35,506 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:35,506 - patient_stratification - INFO - STAGE 4: RA-Specific Embedding Extraction
+2026-08-21 16:47:35,506 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:35,509 - patient_stratification - INFO - Extracting image embeddings for 20 images...
+2026-08-21 16:47:36,488 - patient_stratification - INFO - Saved 20 image embeddings to artifacts/image_embeddings.npy.
+2026-08-21 16:47:36,488 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:36,488 - patient_stratification - INFO - STAGE 5: Patient-Level Aggregation
+2026-08-21 16:47:36,488 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:36,488 - patient_stratification - INFO - Aggregating image embeddings at patient level using 'mean' pooling...
+2026-08-21 16:47:36,494 - patient_stratification - INFO - Aggregated 20 images into 10 patient representations.
+2026-08-21 16:47:36,495 - patient_stratification - INFO - Saved 10 patient aggregated embeddings.
+2026-08-21 16:47:36,495 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:36,495 - patient_stratification - INFO - STAGE 6: Clinical Data + Multimodal Fusion
+2026-08-21 16:47:36,495 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:36,509 - patient_stratification - INFO - Successfully completed clinical-image multimodal fusion.
+2026-08-21 16:47:36,509 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:36,509 - patient_stratification - INFO - STAGE 7: Patient Clustering and Visualization
+2026-08-21 16:47:36,509 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:36,626 - patient_stratification - INFO - Clustering image_only (KMeans) -> Silhouette: 0.0298 | DB Index: 1.4621 | CH Score: 1.65
+2026-08-21 16:47:36,634 - patient_stratification - INFO - Clustering multimodal (KMeans) -> Silhouette: 0.0548 | DB Index: 1.1310 | CH Score: 1.73
+2026-08-21 16:47:36,637 - patient_stratification - INFO - Saved clusters to artifacts/patient_clusters_deep_learning.csv
+2026-08-21 16:47:41,839 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:41,839 - patient_stratification - INFO - STAGE 8: Grad-CAM Heatmap Explainability
+2026-08-21 16:47:41,839 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:41,840 - patient_stratification - INFO - Generating Grad-CAM for image: data/raw/MURA-v1.1/valid/XR_SHOULDER/patient00001/study1_negative/image1.png
+2026-08-21 16:47:42,086 - patient_stratification - ERROR - Failed to generate Grad-CAM for MURA-v1.1/valid/XR_SHOULDER/patient00001/study1_negative/image1.png: name 'Path' is not defined
+2026-08-21 16:47:42,086 - patient_stratification - INFO - Generating Grad-CAM for image: data/raw/MURA-v1.1/valid/XR_SHOULDER/patient00001/study1_negative/image2.png
+2026-08-21 16:47:42,609 - patient_stratification - ERROR - Failed to generate Grad-CAM for MURA-v1.1/valid/XR_SHOULDER/patient00001/study1_negative/image2.png: name 'Path' is not defined
+2026-08-21 16:47:42,610 - patient_stratification - INFO - Generating Grad-CAM for image: data/raw/MURA-v1.1/valid/XR_SHOULDER/patient00002/study1_positive/image1.png
+2026-08-21 16:47:42,803 - patient_stratification - ERROR - Failed to generate Grad-CAM for MURA-v1.1/valid/XR_SHOULDER/patient00002/study1_positive/image1.png: name 'Path' is not defined
+2026-08-21 16:47:42,804 - patient_stratification - INFO - Deep learning stratification pipeline executed successfully.
+2026-08-21 16:47:58,260 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:58,260 - patient_stratification - INFO - STAGE 1 & 2: DenseNet-121 Training and Fine-Tuning
+2026-08-21 16:47:58,260 - patient_stratification - INFO - ==================================================
+2026-08-21 16:47:58,264 - patient_stratification - INFO - Running deep-learning training on device: cpu
+2026-08-21 16:47:58,279 - patient_stratification - WARNING - DATA LEAKAGE DETECTED: Patients overlap between train and validation splits: {'patient00010', 'patient00001', 'patient00003', 'patient00004', 'patient00005', 'patient00009', 'patient00002', 'patient00006', 'patient00007', 'patient00008'}. Re-generating mock dataset splits to isolate patient cohorts.
+2026-08-21 16:47:58,696 - patient_stratification - INFO - Loaded 20 training images (Class distribution:
+0    10
+1    10)
+2026-08-21 16:47:58,697 - patient_stratification - INFO - Loaded 20 validation images (Class distribution:
+0    10
+1    10)
+2026-08-21 16:47:58,868 - patient_stratification - INFO - Starting Stage 1: Classification Head Tuning (max epochs: 5)...
+2026-08-21 16:48:00,878 - patient_stratification - INFO - Epoch 01/05 | Train Loss: 0.7791 | Train Acc: 0.4000 | Val Loss: 0.7185 | Val Acc: 0.5000
+2026-08-21 16:48:00,930 - patient_stratification - INFO - New best validation loss: 0.7185. Saved model weights.
+2026-08-21 16:48:02,947 - patient_stratification - INFO - Epoch 02/05 | Train Loss: 0.7987 | Train Acc: 0.5000 | Val Loss: 0.6908 | Val Acc: 0.6000
+2026-08-21 16:48:03,152 - patient_stratification - INFO - New best validation loss: 0.6908. Saved model weights.
+2026-08-21 16:48:05,273 - patient_stratification - INFO - Epoch 03/05 | Train Loss: 0.7010 | Train Acc: 0.6000 | Val Loss: 0.6890 | Val Acc: 0.5500
+2026-08-21 16:48:05,352 - patient_stratification - INFO - New best validation loss: 0.6890. Saved model weights.
+2026-08-21 16:48:07,438 - patient_stratification - INFO - Epoch 04/05 | Train Loss: 0.7899 | Train Acc: 0.4000 | Val Loss: 0.6935 | Val Acc: 0.5000
+2026-08-21 16:48:09,415 - patient_stratification - INFO - Epoch 05/05 | Train Loss: 0.7597 | Train Acc: 0.5000 | Val Loss: 0.7049 | Val Acc: 0.5500
+2026-08-21 16:48:09,472 - patient_stratification - INFO - Loaded best Stage 1 weights for Stage 2 fine-tuning.
+2026-08-21 16:48:09,473 - patient_stratification - INFO - Starting Stage 2: Full Backbone Fine-Tuning (max epochs: 5)...
+2026-08-21 16:48:14,052 - patient_stratification - INFO - Epoch 01/05 | Train Loss: 0.6959 | Train Acc: 0.5500 | Val Loss: 0.6929 | Val Acc: 0.5500
+2026-08-21 16:48:14,103 - patient_stratification - INFO - New best validation loss: 0.6929. Saved model weights.
+2026-08-21 16:48:18,028 - patient_stratification - INFO - Epoch 02/05 | Train Loss: 0.5815 | Train Acc: 0.7000 | Val Loss: 0.6956 | Val Acc: 0.5500
+2026-08-21 16:48:22,150 - patient_stratification - INFO - Epoch 03/05 | Train Loss: 0.7214 | Train Acc: 0.5000 | Val Loss: 0.6913 | Val Acc: 0.5500
+2026-08-21 16:48:22,205 - patient_stratification - INFO - New best validation loss: 0.6913. Saved model weights.
+2026-08-21 16:48:25,532 - patient_stratification - INFO - Epoch 04/05 | Train Loss: 0.8324 | Train Acc: 0.3500 | Val Loss: 0.6916 | Val Acc: 0.5500
+2026-08-21 16:48:28,897 - patient_stratification - INFO - Epoch 05/05 | Train Loss: 0.7379 | Train Acc: 0.4500 | Val Loss: 0.6888 | Val Acc: 0.5500
+2026-08-21 16:48:28,952 - patient_stratification - INFO - New best validation loss: 0.6888. Saved model weights.
+2026-08-21 16:48:29,010 - patient_stratification - INFO - Model training complete. Best model checkpoint loaded from models/densenet_ra_best.pth.
+2026-08-21 16:48:29,016 - patient_stratification - INFO - Plotting training loss and accuracy curves...
+2026-08-21 16:48:29,315 - patient_stratification - INFO - Training curves saved to artifacts/training_curves.png
+2026-08-21 16:48:29,316 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:29,316 - patient_stratification - INFO - STAGE 3: Medical-ML Performance Evaluation
+2026-08-21 16:48:29,316 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:30,148 - patient_stratification - INFO - Evaluation metrics saved to artifacts/metrics.json
+2026-08-21 16:48:30,349 - patient_stratification - INFO - Accuracy: 0.5500 | ROC-AUC: 0.5600
+2026-08-21 16:48:30,349 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:30,349 - patient_stratification - INFO - STAGE 4: RA-Specific Embedding Extraction
+2026-08-21 16:48:30,349 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:30,353 - patient_stratification - INFO - Extracting image embeddings for 20 images...
+2026-08-21 16:48:31,170 - patient_stratification - INFO - Saved 20 image embeddings to artifacts/image_embeddings.npy.
+2026-08-21 16:48:31,170 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:31,170 - patient_stratification - INFO - STAGE 5: Patient-Level Aggregation
+2026-08-21 16:48:31,170 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:31,170 - patient_stratification - INFO - Aggregating image embeddings at patient level using 'mean' pooling...
+2026-08-21 16:48:31,173 - patient_stratification - INFO - Aggregated 20 images into 10 patient representations.
+2026-08-21 16:48:31,174 - patient_stratification - INFO - Saved 10 patient aggregated embeddings.
+2026-08-21 16:48:31,174 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:31,174 - patient_stratification - INFO - STAGE 6: Clinical Data + Multimodal Fusion
+2026-08-21 16:48:31,174 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:31,185 - patient_stratification - INFO - Successfully completed clinical-image multimodal fusion.
+2026-08-21 16:48:31,185 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:31,185 - patient_stratification - INFO - STAGE 7: Patient Clustering and Visualization
+2026-08-21 16:48:31,185 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:31,268 - patient_stratification - INFO - Clustering image_only (KMeans) -> Silhouette: 0.0298 | DB Index: 1.4621 | CH Score: 1.65
+2026-08-21 16:48:31,276 - patient_stratification - INFO - Clustering multimodal (KMeans) -> Silhouette: 0.0548 | DB Index: 1.1310 | CH Score: 1.73
+2026-08-21 16:48:31,279 - patient_stratification - INFO - Saved clusters to artifacts/patient_clusters_deep_learning.csv
+2026-08-21 16:48:36,235 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:36,235 - patient_stratification - INFO - STAGE 8: Grad-CAM Heatmap Explainability
+2026-08-21 16:48:36,235 - patient_stratification - INFO - ==================================================
+2026-08-21 16:48:36,235 - patient_stratification - INFO - Generating Grad-CAM for image: data/raw/MURA-v1.1/valid/XR_SHOULDER/patient00001/study1_negative/image1.png
+2026-08-21 16:48:36,966 - patient_stratification - INFO - Grad-CAM visualization saved to artifacts/gradcam/patient00001_image1_gradcam.png
+2026-08-21 16:48:36,966 - patient_stratification - INFO - Generating Grad-CAM for image: data/raw/MURA-v1.1/valid/XR_SHOULDER/patient00001/study1_negative/image2.png
+2026-08-21 16:48:37,966 - patient_stratification - INFO - Grad-CAM visualization saved to artifacts/gradcam/patient00001_image2_gradcam.png
+2026-08-21 16:48:37,966 - patient_stratification - INFO - Generating Grad-CAM for image: data/raw/MURA-v1.1/valid/XR_SHOULDER/patient00002/study1_positive/image1.png
+2026-08-21 16:48:38,727 - patient_stratification - INFO - Grad-CAM visualization saved to artifacts/gradcam/patient00002_image1_gradcam.png
+2026-08-21 16:48:38,728 - patient_stratification - INFO - Deep learning stratification pipeline executed successfully.
