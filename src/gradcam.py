@@ -34,10 +34,10 @@ class GradCAM:
         self.hook_handles.append(self.target_layer.register_full_backward_hook(self._save_gradient))
 
     def _save_activation(self, module, input, output):
-        self.activations = output
+        self.activations = output.detach()
 
     def _save_gradient(self, module, grad_input, grad_output):
-        self.gradients = grad_output[0]
+        self.gradients = grad_output[0].detach()
 
     def remove_hooks(self):
         """Remove registered hooks from the model."""
@@ -54,15 +54,24 @@ class GradCAM:
         
         # Forward pass
         logits = self.model(input_tensor)
-        prob = torch.sigmoid(logits).item()
+        if logits.numel() != 1:
+            raise ValueError(
+                "GradCAM.generate expects a model that returns one logit for one input image."
+            )
+        prob = torch.sigmoid(logits.reshape(-1)[0]).item()
         
         # Binary classification score (gradient target)
-        score = logits[0, 0]
+        score = logits.reshape(-1)[0]
         score.backward()
 
         # Capture gradients and activations
-        gradients = self.gradients.cpu().data.numpy()[0]  # [channels, H, W]
-        activations = self.activations.cpu().data.numpy()[0]  # [channels, H, W]
+        if self.gradients is None or self.activations is None:
+            raise RuntimeError("Grad-CAM hooks did not capture activations and gradients.")
+        if self.gradients.ndim != 4 or self.activations.ndim != 4:
+            raise RuntimeError("Grad-CAM target layer must produce a 4D feature map.")
+
+        gradients = self.gradients[0].cpu().numpy()  # [channels, H, W]
+        activations = self.activations[0].cpu().numpy()  # [channels, H, W]
 
         # Global average pool the gradients
         weights = np.mean(gradients, axis=(1, 2))  # [channels]
@@ -97,14 +106,18 @@ def generate_gradcam_visualizations(
     model.to(device)
     model.eval()
 
-    # 1. Identify target layer in DenseNet-121
-    # Standard layer is the last conv layer in the dense block 4
+    # 1. Identify the last convolutional layer before global pooling.
     try:
-        target_layer = model.backbone.features.denseblock4.denselayer16.conv2
-    except AttributeError:
-        # Fallback to the end of the features sequential module
-        target_layer = model.backbone.features[-1]
-        logger.info(f"Target layer fallback used: {target_layer}")
+        feature_extractor = model.backbone.features
+    except AttributeError as exc:
+        raise AttributeError("Model must expose convolutional features at backbone.features.") from exc
+
+    target_layer = next(
+        (layer for layer in reversed(list(feature_extractor.modules())) if isinstance(layer, nn.Conv2d)),
+        None,
+    )
+    if target_layer is None:
+        raise ValueError("Could not find a convolutional target layer for Grad-CAM.")
 
     # 2. Load and preprocess image
     if not os.path.exists(image_path):
@@ -153,16 +166,17 @@ def generate_gradcam_visualizations(
     plt.tight_layout()
     
     # Save file
-    os.makedirs(output_dir, exist_ok=True)
+    output_path = Path(output_dir).expanduser().resolve()
+    output_path.mkdir(parents=True, exist_ok=True)
     img_name = os.path.splitext(os.path.basename(image_path))[0]
     # Include patient_id from path if available for clear labeling
     parts = Path(image_path).parts
     patient_id = next((part for part in parts if "patient" in part), "unknown")
     save_filename = f"{patient_id}_{img_name}_gradcam.png"
-    save_path = os.path.join(output_dir, save_filename)
+    save_path = output_path / save_filename
     
     plt.savefig(save_path, dpi=150, bbox_inches="tight")
     plt.close()
     
-    logger.info(f"Grad-CAM visualization saved to {save_path}")
-    return save_path
+    logger.info("Grad-CAM visualization saved to %s", save_path)
+    return str(save_path)

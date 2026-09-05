@@ -31,6 +31,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
     "output": {
         "dir": "outputs",
+    },
+    "d07": {
+        "csv_path": "data/raw/d07_xray/d07.csv",
+        "scores_path": None,
+        "images_dir": "data/raw/d07_xray/images",
+        "processed_dir": "data/processed/d07",
+        "n_clusters": 4,
+        "batch_size": 4,
+        "image_size": 224,
     }
 }
 

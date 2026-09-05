@@ -1,0 +1,37 @@
+# Configuration for Taipei VGH D07 Rheumatoid Arthritis Hand & Foot X-Ray & Stratification Pipeline
+
+seed: 42
+device: cpu # Automatically utilizes mps/cuda if available
+
+data:
+  d07_csv_path: "data/raw/d07_xray/d07.csv"
+  d07_scores_path: null # Set to path if custom .xlsx or .csv is available
+  d07_images_dir: "data/raw/d07_xray/images"
+  clinical_filepath: "data/raw/clinical_data.csv"
+  processed_dir: "data/processed/d07"
+
+preprocessing:
+  image_size: 224
+  normalize: true
+
+training:
+  batch_size: 4
+  dropout: 0.3
+  epochs: 5
+  lr: 0.0001
+  weight_decay: 0.00001
+
+multimodal:
+  clinical_dim: 9
+  clinical_embed_dim: 128
+  image_dim: 1024
+  fusion_dim: 256
+
+stratification:
+  algorithm: "kmeans"
+  n_clusters: 4
+  use_umap: true
+
+output:
+  dir: "artifacts/d07"
+  models_dir: "models"
