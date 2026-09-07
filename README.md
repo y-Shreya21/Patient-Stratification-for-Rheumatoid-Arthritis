@@ -119,16 +119,20 @@ python scripts/train_dl.py --config configs/deep_learning.yaml
 The repository includes a comprehensive 124-test unit test suite covering data integrity, model extraction, pooling mathematics, cluster stability, and statistical validation:
 
 ```bash
-# Run all unit tests
+# Run the complete mock GitHub Actions CI suite locally in one command:
+python scripts/mock_ci.py
+
+# Or run individual verification steps:
+# 1. Unit tests
 pytest tests/ -v
 
-# Run code style and lint check (Ruff)
+# 2. Code style and lint check (Ruff)
 ruff check src scripts tests
 
-# Run static security analysis (Bandit)
+# 3. Static security analysis (Bandit)
 bandit -r src scripts
 
-# Run dependency vulnerability audit (pip-audit)
+# 4. Dependency vulnerability audit (pip-audit)
 pip-audit -r requirements.txt
 ```
 
