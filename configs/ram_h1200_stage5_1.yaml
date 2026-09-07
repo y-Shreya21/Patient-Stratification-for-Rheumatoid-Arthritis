@@ -1,0 +1,38 @@
+# Stage 5.1 Configuration: Cluster Statistical Validation & Post-Hoc Analysis
+stage: "Stage 5.1 — Cluster Statistical Validation & Post-Hoc Analysis"
+dataset: "RAM-H1200"
+
+frozen_stage5:
+  patient_count: 218
+  cluster_counts:
+    cluster_0: 99
+    cluster_1: 44
+    cluster_2: 75
+  assignments_file: "artifacts/ram_h1200/stratification/patient_cluster_assignments.csv"
+  manifest_file: "artifacts/ram_h1200/embeddings/patient_embedding_manifest.csv"
+
+statistical_validation:
+  alpha: 0.05
+  posthoc_method: "dunn"
+  multiple_comparison: "fdr_bh"
+  effect_size_method: "cliffs_delta"
+  targets:
+    - name: "total_svdh"
+      description: "Total Sharp/van der Heijde structural damage score"
+    - name: "total_be"
+      description: "Total Bone Erosion score"
+    - name: "total_jsn"
+      description: "Total Joint Space Narrowing score"
+  categorical_targets:
+    - name: "is_ra"
+      description: "Rheumatoid Arthritis clinical diagnosis status"
+
+outputs:
+  base_dir: "artifacts/ram_h1200/stage5_1"
+  pairwise_statistics: "artifacts/ram_h1200/stage5_1/pairwise_statistics.csv"
+  descriptive_statistics: "artifacts/ram_h1200/stage5_1/descriptive_statistics.csv"
+  effect_sizes: "artifacts/ram_h1200/stage5_1/effect_sizes.csv"
+  multiple_comparison_summary: "artifacts/ram_h1200/stage5_1/multiple_comparison_summary.csv"
+  sensitivity_pairwise_statistics: "artifacts/ram_h1200/stage5_1/sensitivity_pairwise_statistics.csv"
+  provenance_file: "artifacts/ram_h1200/stage5_1/stage5_1_provenance.json"
+  report_file: "artifacts/ram_h1200/stage5_1/stage5_1_report.md"
