@@ -375,7 +375,10 @@ def run_categorical_validation(
         Dictionary of contingency table, chi2 stat, p-value, and proportions.
     """
     contingency = pd.crosstab(df[group_col], df[target_col])
-    chi2_stat, p_val, dof, _ = chi2_contingency(contingency)
+    chi2_res = chi2_contingency(contingency.to_numpy())
+    chi2_stat = float(np.asarray(chi2_res[0]).item())
+    p_val = float(np.asarray(chi2_res[1]).item())
+    dof = int(np.asarray(chi2_res[2]).item())
 
     cluster_counts = df[group_col].value_counts().to_dict()
     ra_counts = df[df[target_col] == 1][group_col].value_counts().to_dict()
@@ -383,9 +386,9 @@ def run_categorical_validation(
 
     summary = {
         "target": target_col,
-        "chi2_statistic": round(float(chi2_stat), 4),
-        "degrees_of_freedom": int(dof),
-        "raw_p": round(float(p_val), 6),
+        "chi2_statistic": round(chi2_stat, 4),
+        "degrees_of_freedom": dof,
+        "raw_p": round(p_val, 6),
         "contingency_table": contingency.to_dict(),
         "cluster_ra_counts": {f"Cluster {k}": ra_counts.get(k, 0) for k in sorted(cluster_counts.keys())},
         "cluster_control_counts": {f"Cluster {k}": control_counts.get(k, 0) for k in sorted(cluster_counts.keys())},

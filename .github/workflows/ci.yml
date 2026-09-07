@@ -12,6 +12,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        lfs: true
 
     - name: Set up Python
       uses: actions/setup-python@v5
@@ -24,10 +26,10 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
         pip install ruff
-        pip install -e .
+        pip install --no-build-isolation --no-deps -e .
 
     - name: Run Ruff Lint Check
-      run: ruff check src scripts
+      run: ruff check src scripts tests
 
     - name: Run Bandit Static Security Analysis
       run: bandit -r src scripts
@@ -36,7 +38,11 @@ jobs:
       run: pip-audit -r requirements.txt
 
     - name: Run PyTest Unit Tests
-      run: pytest
+      env:
+        MPLBACKEND: Agg
+      run: pytest -v
 
     - name: Run Deep Learning Smoke Test (Mock Mode)
+      env:
+        MPLBACKEND: Agg
       run: python scripts/train_dl.py --config configs/deep_learning.yaml

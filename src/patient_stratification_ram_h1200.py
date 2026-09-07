@@ -228,9 +228,11 @@ def profile_clusters_clinically(
     # Binary test (Chi-Square / Fisher for is_ra)
     try:
         contingency = pd.crosstab(df["cluster_id"], df["is_ra"])
-        chi2_stat, chi2_p, _, _ = chi2_contingency(contingency)
-        test_results["is_ra"] = {"test": "Chi-Square", "statistic": float(chi2_stat), "raw_p": float(chi2_p)}
-        raw_p_values.append(float(chi2_p))
+        chi2_res = chi2_contingency(contingency.to_numpy())
+        stat_val = float(np.asarray(chi2_res[0]).item())
+        p_val = float(np.asarray(chi2_res[1]).item())
+        test_results["is_ra"] = {"test": "Chi-Square", "statistic": stat_val, "raw_p": p_val}
+        raw_p_values.append(p_val)
         test_keys.append("is_ra")
     except Exception as e:
         logger.warning(f"Chi-square test error for is_ra: {e}")

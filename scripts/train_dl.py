@@ -373,21 +373,25 @@ def main():
     logger.info("Saved clusters to artifacts/patient_clusters_deep_learning.csv")
 
     # Generate PCA and UMAP plots for the fused embeddings
-    pca_coords = viz.compute_pca_projection(pd.DataFrame(fused_embs), list(range(fused_embs.shape[1])), config["seed"])
+    num_cols = [str(i) for i in range(fused_embs.shape[1])]
+    df_fused = pd.DataFrame(fused_embs, columns=num_cols)
+    cluster_arr = np.asarray(clust_df["cluster"].to_numpy())
+
+    pca_coords = viz.compute_pca_projection(df_fused, num_cols, config["seed"])
     viz.plot_scatter_projection(
         coords=pca_coords,
-        clusters=clust_df["cluster"].values,
+        clusters=cluster_arr,
         title="PCA 2D Projection of Multimodal Fused Space",
-        save_path=os.path.join(output_dir, "patient_clusters_pca_dl.png")
+        save_path=os.path.join(output_dir, "patient_clusters_pca_dl.png"),
     )
 
     try:
-        umap_coords = viz.compute_umap_projection(pd.DataFrame(fused_embs), list(range(fused_embs.shape[1])), [], config["seed"])
+        umap_coords = viz.compute_umap_projection(df_fused, num_cols, [], config["seed"])
         viz.plot_scatter_projection(
             coords=umap_coords,
-            clusters=clust_df["cluster"].values,
+            clusters=cluster_arr,
             title="UMAP 2D Projection of Multimodal Fused Space",
-            save_path=os.path.join(output_dir, "patient_clusters_umap_dl.png")
+            save_path=os.path.join(output_dir, "patient_clusters_umap_dl.png"),
         )
     except Exception as e:
         logger.warning(f"UMAP projection skipped: {e}")
