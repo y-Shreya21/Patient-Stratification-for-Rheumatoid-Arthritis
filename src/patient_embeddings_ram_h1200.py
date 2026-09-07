@@ -1,7 +1,7 @@
 """Patient-Level Representation & Embedding Aggregation for RAM-H1200 Radiographs.
 
-Transforms image-level DenseNet-121 embeddings (1,200 images) into patient-level
-representations (218 unique patients) using deterministic aggregation algorithms:
+Transforms image-level DenseNet-121 embeddings into robust patient-level
+representations using deterministic aggregation algorithms:
 - Mean Pooling (Primary Baseline, 1024-D)
 - Median Pooling (Robust Baseline, 1024-D)
 - Trimmed Mean Pooling (Outlier-resistant, 1024-D)
@@ -20,6 +20,73 @@ import pandas as pd
 from scipy.stats import pearsonr, spearmanr, trim_mean
 
 logger = logging.getLogger("patient_stratification")
+
+
+def validate_stage4_inputs(
+    image_embeddings: np.ndarray,
+    image_manifest_df: pd.DataFrame,
+    expected_images: int | None = None,
+    expected_dim: int | None = None,
+    expected_patients: int | None = None,
+) -> None:
+    """Strict validation for Stage 4 input artifacts.
+
+    Raises clear ValueError if inputs are invalid or missing required columns.
+    Never silently falls back to mock data.
+    """
+    if image_embeddings is None or not isinstance(image_embeddings, np.ndarray):
+        raise ValueError("image_embeddings must be a valid non-null numpy.ndarray")
+
+    if image_embeddings.ndim != 2:
+        raise ValueError(f"image_embeddings must be 2D, got shape {image_embeddings.shape}")
+
+    if np.isnan(image_embeddings).any():
+        raise ValueError("image_embeddings contains NaN values")
+
+    if np.isinf(image_embeddings).any():
+        raise ValueError("image_embeddings contains Inf values")
+
+    row_norms = np.linalg.norm(image_embeddings, axis=1)
+    if (row_norms == 0.0).any():
+        raise ValueError("image_embeddings contains all-zero embedding vectors")
+
+    if image_manifest_df is None or not isinstance(image_manifest_df, pd.DataFrame):
+        raise ValueError("image_manifest_df must be a valid non-null pandas.DataFrame")
+
+    required_cols = [
+        "embedding_index",
+        "image_id",
+        "patient_id",
+        "split",
+        "laterality",
+        "is_ra",
+        "total_svdh",
+        "total_be",
+        "total_jsn",
+    ]
+    missing_cols = [col for col in required_cols if col not in image_manifest_df.columns]
+    if missing_cols:
+        raise ValueError(f"image_manifest_df is missing required columns: {missing_cols}")
+
+    if len(image_manifest_df) != len(image_embeddings):
+        raise ValueError(
+            f"Manifest row count ({len(image_manifest_df)}) does not match embedding count ({len(image_embeddings)})"
+        )
+
+    if not np.array_equal(image_manifest_df["embedding_index"].values, np.arange(len(image_manifest_df))):
+        raise ValueError("image_manifest_df embedding_index is not strictly sequential 0..N-1")
+
+    # Optional assertions against configuration targets
+    if expected_images is not None and len(image_embeddings) != expected_images:
+        raise ValueError(f"Expected {expected_images} images, but found {len(image_embeddings)}")
+
+    if expected_dim is not None and image_embeddings.shape[1] != expected_dim:
+        raise ValueError(f"Expected embedding dim {expected_dim}, but found {image_embeddings.shape[1]}")
+
+    if expected_patients is not None and image_manifest_df["patient_id"].nunique() != expected_patients:
+        raise ValueError(
+            f"Expected {expected_patients} unique patients, but found {image_manifest_df['patient_id'].nunique()}"
+        )
 
 
 def compute_patient_distribution(image_manifest_df: pd.DataFrame) -> dict[str, Any]:
@@ -72,7 +139,7 @@ def compute_patient_distribution(image_manifest_df: pd.DataFrame) -> dict[str, A
         left_img = int((g["laterality"] == "L").sum())
         right_img = int((g["laterality"] == "R").sum())
         lat_status = "bilateral" if (left_img > 0 and right_img > 0) else ("right_only" if right_img > 0 else "left_only")
-        
+
         patient_records.append({
             "patient_id": int(pid),
             "split": split_val,
@@ -118,7 +185,7 @@ def build_patient_manifest(
         aggregation_method: Name of aggregation method (e.g., 'mean_primary').
 
     Returns:
-        DataFrame with 1 row per patient (218 rows).
+        DataFrame with 1 row per patient.
     """
     if excluded_image_ids is None and exclude_duplicates:
         excluded_image_ids = [
@@ -190,7 +257,7 @@ def aggregate_patient_embeddings(
     """Deterministically aggregates image embeddings into patient-level embeddings.
 
     Args:
-        image_embeddings: Array of shape (N_images, D), e.g. (1200, 1024).
+        image_embeddings: Array of shape (N_images, D).
         image_manifest_df: DataFrame of image metadata with embedding_index and patient_id.
         method: Aggregation strategy: 'mean', 'median', 'trimmed_mean', or 'bilateral'.
         exclude_duplicates: Whether cross-patient duplicate images are excluded.
@@ -224,12 +291,13 @@ def aggregate_patient_embeddings(
     base_dim = image_embeddings.shape[1]
 
     if method == "bilateral":
-        # Precompute training set left/right mean for unilateral imputation
+        # Precompute training set left/right mean strictly from TRAIN split for unilateral imputation
         train_img_mask = (image_manifest_df["split"] == "train") & (~image_manifest_df["image_id"].isin(excluded_set))
         train_left_indices = image_manifest_df[train_img_mask & (image_manifest_df["laterality"] == "L")]["embedding_index"].values
         train_right_indices = image_manifest_df[train_img_mask & (image_manifest_df["laterality"] == "R")]["embedding_index"].values
-        train_left_mean = np.mean(image_embeddings[train_left_indices], axis=0)
-        train_right_mean = np.mean(image_embeddings[train_right_indices], axis=0)
+        
+        train_left_mean = np.mean(image_embeddings[train_left_indices], axis=0) if len(train_left_indices) > 0 else np.zeros(base_dim, dtype=np.float32)
+        train_right_mean = np.mean(image_embeddings[train_right_indices], axis=0) if len(train_right_indices) > 0 else np.zeros(base_dim, dtype=np.float32)
 
         patient_embeddings = np.zeros((n_patients, base_dim * 2), dtype=np.float32)
     else:
@@ -238,7 +306,7 @@ def aggregate_patient_embeddings(
     for idx, row in patient_manifest.iterrows():
         pid = row["patient_id"]
         p_imgs = image_manifest_df[image_manifest_df["patient_id"] == pid]
-        
+
         # Filter excluded duplicates
         usable_imgs = p_imgs[~p_imgs["image_id"].isin(excluded_set)]
         if len(usable_imgs) == 0:
@@ -255,6 +323,7 @@ def aggregate_patient_embeddings(
             if len(img_feats) >= min_images_for_trim:
                 patient_embeddings[idx] = trim_mean(img_feats, proportiontocut=trim_fraction, axis=0)
             else:
+                # Fallback to mean pooling for low image counts (< 4)
                 patient_embeddings[idx] = np.mean(img_feats, axis=0)
         elif method == "bilateral":
             left_mask = (usable_imgs["laterality"] == "L").values
@@ -282,7 +351,8 @@ def aggregate_patient_embeddings(
 def check_patient_embedding_integrity(
     patient_embeddings: np.ndarray,
     patient_manifest: pd.DataFrame,
-    expected_dim: int = 1024,
+    expected_dim: int | None = None,
+    expected_patients: int | None = None,
 ) -> dict[str, Any]:
     """Validates full representation integrity across all 10 invariant criteria.
 
@@ -302,10 +372,12 @@ def check_patient_embedding_integrity(
     unique_pids = patient_manifest["patient_id"].nunique()
 
     # 1 & 2. One row per patient, one embedding per patient
-    row_count_valid = bool(len(patient_embeddings) == n_patients == unique_pids == 218)
+    row_count_valid = bool(len(patient_embeddings) == n_patients == unique_pids)
+    if expected_patients is not None:
+        row_count_valid = bool(row_count_valid and (n_patients == expected_patients))
 
     # 3. Dimension
-    dim_valid = bool(patient_embeddings.shape[1] == expected_dim)
+    dim_valid = bool(patient_embeddings.shape[1] == expected_dim) if expected_dim is not None else True
 
     # 4 & 5. Finite values
     has_nan = bool(np.isnan(patient_embeddings).any())
@@ -365,10 +437,18 @@ def compute_robustness_metrics(
     image_embeddings: np.ndarray,
     image_manifest_df: pd.DataFrame,
     patient_manifest: pd.DataFrame,
+    excluded_image_ids: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Analyzes whether patient representations are biased or dominated by image counts."""
+    """Analyzes statistical association between image count and patient representation magnitude."""
     norms = np.linalg.norm(patient_embeddings, axis=1)
     img_counts = patient_manifest["images_used"].values
+
+    if excluded_image_ids is None:
+        excluded_image_ids = [
+            "JP_HMCRD_P0178_20200913_6558_L.bmp",
+            "JP_HMCRD_P0178_20200913_6558_R.bmp",
+        ]
+    excluded_set = set(excluded_image_ids)
 
     # Pearson and Spearman correlation between embedding L2 norm and image count
     r_pearson, p_pearson = pearsonr(img_counts, norms)
@@ -377,17 +457,14 @@ def compute_robustness_metrics(
     # Compute intra-patient cosine similarity to centroid
     intra_patient_similarities = []
     dispersion_by_count = []
-    
+
     for idx, row in patient_manifest.iterrows():
         pid = row["patient_id"]
         p_emb = patient_embeddings[idx]
         p_emb_norm = p_emb / (np.linalg.norm(p_emb) + 1e-9)
 
         p_imgs = image_manifest_df[image_manifest_df["patient_id"] == pid]
-        usable_imgs = p_imgs[~p_imgs["image_id"].isin([
-            "JP_HMCRD_P0178_20200913_6558_L.bmp",
-            "JP_HMCRD_P0178_20200913_6558_R.bmp",
-        ])]
+        usable_imgs = p_imgs[~p_imgs["image_id"].isin(excluded_set)]
         if len(usable_imgs) == 0:
             usable_imgs = p_imgs
 

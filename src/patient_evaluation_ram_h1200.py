@@ -87,7 +87,7 @@ def evaluate_patient_ra_classification(
             acc = float(accuracy_score(y, y_pred))
             bal_acc = float(balanced_accuracy_score(y, y_pred))
             f1 = float(f1_score(y, y_pred, average="weighted", zero_division=0))
-            cm = confusion_matrix(y, y_pred).tolist()
+            cm = confusion_matrix(y, y_pred, labels=[0, 1]).tolist()
             
             try:
                 y_prob = clf.predict_proba(X)[:, 1] if hasattr(clf, "predict_proba") else None

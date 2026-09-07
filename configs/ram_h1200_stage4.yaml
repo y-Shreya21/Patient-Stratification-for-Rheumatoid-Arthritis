@@ -1,0 +1,78 @@
+# RAM-H1200 Stage 4: Patient-Level Representation & Embedding Aggregation Configuration
+dataset:
+  name: "RAM-H1200"
+  source: "real_radiographs"
+  image_manifest_path: "artifacts/ram_h1200/embeddings/image_embedding_manifest.csv"
+  image_embeddings_path: "artifacts/ram_h1200/embeddings/image_embeddings.npy"
+  duplicate_resolution_path: "artifacts/ram_h1200/duplicate_resolution.csv"
+  expected_images: 1200
+  expected_patients: 218
+  expected_embedding_dim: 1024
+  expected_splits:
+    train_patients: 152
+    val_patients: 33
+    test_patients: 33
+    train_images: 820
+    val_images: 194
+    test_images: 186
+
+duplicate_handling:
+  exclude_cross_patient_in_primary: true
+  excluded_image_ids_primary:
+    - "JP_HMCRD_P0178_20200913_6558_L.bmp"
+    - "JP_HMCRD_P0178_20200913_6558_R.bmp"
+  cross_patient_pair:
+    patient_id_1: 178
+    patient_id_2: 68
+    split: "train"
+    contamination_risk: "low"
+
+aggregation:
+  primary_method: "mean"
+  evaluated_methods:
+    - "mean"
+    - "median"
+    - "trimmed_mean"
+    - "bilateral"
+  trimmed_mean:
+    trim_fraction: 0.10
+    min_images_for_trim: 4
+    fallback_method: "mean"
+  laterality:
+    method_a_dim: 1024
+    method_b_dim: 2048
+    unilateral_handling: "train_only_imputation"
+
+baseline_probes:
+  random_state: 42
+  logistic_regression:
+    class_weight: "balanced"
+    max_iter: 1000
+    solver: "lbfgs"
+  ridge_regression:
+    alpha: 10.0
+    solver: "auto"
+  fit_on: "train_only"
+  targets:
+    - "is_ra"
+    - "total_svdh"
+    - "total_be"
+    - "total_jsn"
+
+outputs:
+  patient_embeddings_dir: "artifacts/ram_h1200/embeddings"
+  patient_image_distribution_csv: "artifacts/ram_h1200/patient_image_distribution.csv"
+  patient_embedding_manifest_csv: "artifacts/ram_h1200/embeddings/patient_embedding_manifest.csv"
+  patient_embeddings_mean_primary: "artifacts/ram_h1200/embeddings/patient_embeddings_mean_primary.npy"
+  patient_embeddings_mean_sensitivity: "artifacts/ram_h1200/embeddings/patient_embeddings_mean_sensitivity.npy"
+  patient_embeddings_median_primary: "artifacts/ram_h1200/embeddings/patient_embeddings_median_primary.npy"
+  patient_embeddings_trimmed_primary: "artifacts/ram_h1200/embeddings/patient_embeddings_trimmed_primary.npy"
+  patient_embeddings_bilateral_primary: "artifacts/ram_h1200/embeddings/patient_embeddings_bilateral_primary.npy"
+  patient_distribution_report: "artifacts/ram_h1200/patient_distribution_report.md"
+  duplicate_sensitivity_report: "artifacts/ram_h1200/duplicate_sensitivity_report.md"
+  patient_embedding_integrity_report: "artifacts/ram_h1200/patient_embedding_integrity_report.md"
+  patient_embedding_analysis: "artifacts/ram_h1200/patient_embedding_analysis.md"
+  patient_vs_image_baseline: "artifacts/ram_h1200/patient_vs_image_baseline.md"
+  patient_provenance_json: "artifacts/ram_h1200/patient_embedding_provenance.json"
+  stage4_report: "artifacts/ram_h1200/stage4_report.md"
+  figures_dir: "artifacts/ram_h1200/figures"
