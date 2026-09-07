@@ -2,12 +2,30 @@
 
 Implements the complete 102-variable modified Total Sharp Score (mTSS / Sharp-van der Heijde)
 clinical scoring system based on Taipei Veterans General Hospital (VGHTPE) specifications.
+
+Multi-Level D07 Schema Architecture:
+====================================
+1. Patient Level:
+   - PatientID: De-identified patient identifier (RA000001 - RA000408, format ^RA\\d{6}$)
+2. Study Level:
+   - StudyInstanceUID: Unique DICOM identifier for clinical radiological examination
+   - AccessionNumber: Requisition identifier (RAH... for Hand, RAF... for Foot)
+   - StudyDescription: Exam anatomical descriptor (HAND BILAT, FOOT BILAT, etc., preserved as-is, 62 missing preserved as NaN)
+3. Series Level:
+   - SeriesInstanceUID (stored as SeriesInatanceUID in raw PACS export): DICOM series identifier
+   - Modality: Digital Radiography (DX) or Computed Radiography (CR)
+4. SOP / Image Level:
+   - SOPInstanceUID: Unique DICOM Service-Object Pair instance UID per radiographic image
+   - ID: Server filesystem archive path (E:\\AI99\\...)
+   - Type: Archive storage type
+   - RetrieveURL: WADO PACS retrieval endpoint
 """
 from __future__ import annotations
 
 import csv
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -76,8 +94,101 @@ ALL_MTSS_102_COLUMNS = ANATOMICAL_JOINT_98_COLUMNS + MTSS_SUMMARY_COLUMNS
 assert len(ALL_MTSS_102_COLUMNS) == 102, f"Expected 102 items, got {len(ALL_MTSS_102_COLUMNS)}"
 
 
-def parse_d07_csv(csv_path: str | Path) -> pd.DataFrame:
-    """Parse D07.csv containing series UIDs, patient IDs, study types, and WADO endpoints."""
+# --- Metadata Loading & Validation ---
+
+def validate_d07_metadata(df: pd.DataFrame) -> dict[str, Any]:
+    """Strict integrity validation of D07 metadata DataFrame.
+
+    Checks:
+    1. Presence of all mandatory DICOM metadata columns.
+    2. Zero missing values in mandatory columns.
+    3. PatientID format conformance (^RA\\d{6}$).
+    4. Modality validity ({CR, DX}).
+    5. Uniqueness of SOPInstanceUID (no duplicate images).
+    6. Strict 1:1 image-to-patient and image-to-study mapping.
+    7. Preservation of missing StudyDescription values without imputation.
+
+    Returns:
+        dict[str, Any]: Validation summary and metrics.
+
+    Raises:
+        ValueError: If any integrity invariant is violated.
+    """
+    required_cols = [
+        "ID", "Type", "AccessionNumber", "PatientID", "Modality",
+        "StudyInstanceUID", "SeriesInatanceUID", "SOPInstanceUID", "RetrieveURL"
+    ]
+    missing_cols = [c for c in required_cols if c not in df.columns]
+    if missing_cols:
+        raise ValueError(f"D07 metadata missing required columns: {missing_cols}")
+
+    null_counts = {col: int(df[col].isnull().sum()) for col in required_cols}
+    cols_with_nulls = {k: v for k, v in null_counts.items() if v > 0}
+    if cols_with_nulls:
+        raise ValueError(f"Mandatory metadata columns contain null values: {cols_with_nulls}")
+
+    # PatientID format regex
+    invalid_pids = df[~df["PatientID"].str.match(r"^RA\d{6}$")]
+    if not invalid_pids.empty:
+        raise ValueError(
+            f"Found {len(invalid_pids)} records with invalid PatientID format (expected ^RA\\d{{6}}$)"
+        )
+
+    # Modality validation
+    allowed_modalities = {"CR", "DX"}
+    actual_modalities = set(df["Modality"].unique())
+    if not actual_modalities.issubset(allowed_modalities):
+        raise ValueError(f"Unexpected modalities found: {actual_modalities - allowed_modalities}")
+
+    # SOPInstanceUID uniqueness
+    if df["SOPInstanceUID"].nunique() != len(df):
+        dups = len(df) - df["SOPInstanceUID"].nunique()
+        raise ValueError(f"Found {dups} duplicate SOPInstanceUID records")
+
+    # Image mapping integrity
+    sop_to_patient = df.groupby("SOPInstanceUID")["PatientID"].nunique()
+    if (sop_to_patient != 1).any():
+        raise ValueError("Inconsistent SOPInstanceUID to PatientID mapping detected")
+
+    sop_to_study = df.groupby("SOPInstanceUID")["StudyInstanceUID"].nunique()
+    if (sop_to_study != 1).any():
+        raise ValueError("Inconsistent SOPInstanceUID to StudyInstanceUID mapping detected")
+
+    study_to_patient = df.groupby("StudyInstanceUID")["PatientID"].nunique()
+    if (study_to_patient != 1).any():
+        raise ValueError("StudyInstanceUID spans multiple patients")
+
+    series_to_patient = df.groupby("SeriesInatanceUID")["PatientID"].nunique()
+    if (series_to_patient != 1).any():
+        raise ValueError("SeriesInstanceUID spans multiple patients")
+
+    missing_desc = int(df["StudyDescription"].isnull().sum()) if "StudyDescription" in df.columns else 0
+
+    return {
+        "is_valid": True,
+        "total_records": len(df),
+        "unique_patients": int(df["PatientID"].nunique()),
+        "unique_studies": int(df["StudyInstanceUID"].nunique()),
+        "unique_series": int(df["SeriesInatanceUID"].nunique()),
+        "unique_sop_instances": int(df["SOPInstanceUID"].nunique()),
+        "missing_study_descriptions": missing_desc,
+        "modalities": {str(k): int(v) for k, v in df["Modality"].value_counts().items()}
+    }
+
+
+def load_d07_metadata(
+    csv_path: str | Path = "data/raw/d07_xray/d07.csv",
+    validate: bool = True,
+) -> pd.DataFrame:
+    """Load and optionally validate D07 radiographic metadata from raw CSV.
+
+    Args:
+        csv_path: Path to d07.csv file.
+        validate: If True, executes strict integrity validation.
+
+    Returns:
+        pd.DataFrame: Cleaned D07 metadata DataFrame.
+    """
     csv_path = Path(csv_path)
     if not csv_path.exists():
         raise FileNotFoundError(f"D07 metadata CSV not found: {csv_path}")
@@ -95,11 +206,25 @@ def parse_d07_csv(csv_path: str | Path) -> pd.DataFrame:
     rows = list(reader)
     df = pd.DataFrame(rows)
 
+    # Preserve missing StudyDescriptions as NaN without imputation
+    if "StudyDescription" in df.columns:
+        df["StudyDescription"] = df["StudyDescription"].replace({"": np.nan, "null": np.nan, "None": np.nan})
+
+    if validate:
+        validate_d07_metadata(df)
+
     logger.info(
-        f"Loaded D07.csv with {len(df)} records across {df['PatientID'].nunique()} unique patients."
+        f"Loaded D07 metadata with {len(df)} records across {df['PatientID'].nunique()} unique patients."
     )
     return df
 
+
+def parse_d07_csv(csv_path: str | Path) -> pd.DataFrame:
+    """Parse D07.csv (backwards compatible alias for load_d07_metadata)."""
+    return load_d07_metadata(csv_path, validate=False)
+
+
+# --- Clinical Scoring & mTSS Computation ---
 
 def calculate_mtss_summary_scores(scores_df: pd.DataFrame) -> pd.DataFrame:
     """Calculate subscores and total modified Sharp scores from 102 joint columns."""
@@ -163,13 +288,10 @@ def generate_d07_correlated_scores(
     clinical_df: pd.DataFrame | None = None,
     seed: int = 42
 ) -> pd.DataFrame:
-    """Generate realistic 102-variable mTSS joint scores correlated with patient clinical variables.
+    """[DEVELOPMENT / SIMULATION ONLY] Generate synthetic 102-variable mTSS joint scores.
 
-    Correlations modeled:
-    - Longer disease duration -> higher total mTSS.
-    - High DAS28 & ESR -> higher erosions in MCP/PIP joints.
-    - Older age -> higher joint space narrowing.
-    - Positive Anti-CCP / RF -> greater joint erosion severity.
+    WARNING: This function generates synthetic fallback values and must not be used
+    to report true clinical outcomes or replace official hospital grading files.
     """
     rng = np.random.default_rng(seed)
 
@@ -262,51 +384,96 @@ def generate_d07_correlated_scores(
     return calculate_mtss_summary_scores(df_scores)
 
 
+def load_d07_clinical_scores(
+    scores_path: str | Path | None = None,
+    processed_dir: str | Path = "data/processed/d07",
+    use_synthetic_fallback: bool = False,
+    patient_ids: list[str] | None = None,
+    clinical_filepath: str | Path = "data/raw/clinical_data.csv",
+) -> pd.DataFrame:
+    """Load D07 clinical mTSS scores with strict provenance enforcement.
+
+    Args:
+        scores_path: Path to real clinical score file (.xlsx, .xls, or .csv).
+        processed_dir: Directory containing processed/quarantined scores.
+        use_synthetic_fallback: Whether to allow synthetic fallback scores.
+            Defaults to False to prevent accidental use of synthetic data.
+        patient_ids: List of patient IDs to generate scores for if fallback is enabled.
+        clinical_filepath: Path to clinical data for correlation simulation.
+
+    Returns:
+        pd.DataFrame: Clinical scores with calculated mTSS summary metrics.
+
+    Raises:
+        ValueError: If real scores are not provided and use_synthetic_fallback is False.
+    """
+    if scores_path and os.path.exists(scores_path):
+        logger.info(f"Loading official clinical scores from {scores_path}...")
+        scores_path_str = str(scores_path)
+        if scores_path_str.endswith((".xlsx", ".xls")):
+            raw_scores = pd.read_excel(scores_path)
+        else:
+            raw_scores = pd.read_csv(scores_path)
+        return calculate_mtss_summary_scores(raw_scores)
+
+    if not use_synthetic_fallback:
+        raise ValueError(
+            "Real clinical score file was not found or provided, and use_synthetic_fallback is False. "
+            "In strict compliance with medical research integrity, synthetic fallback scores are "
+            "disabled by default. To explicitly permit synthetic fallback scores for offline development/testing, "
+            "pass use_synthetic_fallback=True."
+        )
+
+    logger.warning(
+        "QUARANTINE WARNING: Using synthetic fallback clinical scores. "
+        "These values are simulated and must NOT be used for clinical evaluation or real patient reporting."
+    )
+    processed_file = Path(processed_dir) / "d07_patient_mtss_scores.csv"
+    if processed_file.exists():
+        logger.info(f"Loading quarantined synthetic scores from {processed_file}...")
+        return pd.read_csv(processed_file)
+
+    if patient_ids is None:
+        raise ValueError("Cannot generate synthetic scores without patient_ids.")
+
+    os.makedirs(processed_dir, exist_ok=True)
+    clin_df = None
+    if os.path.exists(clinical_filepath):
+        clin_df = pd.read_csv(clinical_filepath)
+    scores_df = generate_d07_correlated_scores(patient_ids, clinical_df=clin_df)
+    scores_df.to_csv(processed_file, index=False)
+    return scores_df
+
+
 def load_d07_dataset(
     d07_csv_path: str = "data/raw/d07_xray/d07.csv",
     scores_path: str | None = None,
     clinical_filepath: str = "data/raw/clinical_data.csv",
-    output_dir: str = "data/processed/d07"
+    output_dir: str = "data/processed/d07",
+    use_synthetic_fallback: bool = False,
+    validate: bool = True,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Load D07 metadata and clinical mTSS scores.
 
-    If scores_path exists (e.g. from downloaded Excel), loads real scores.
-    Otherwise, builds a realistic correlated 102-variable mTSS cohort and caches it.
+    Args:
+        d07_csv_path: Path to D07 raw metadata CSV.
+        scores_path: Path to official clinical score file (if available).
+        clinical_filepath: Path to auxiliary clinical CSV.
+        output_dir: Directory for cached/processed output.
+        use_synthetic_fallback: Must be explicitly set to True to allow synthetic scores.
+        validate: Whether to validate the D07 metadata against integrity invariants.
 
     Returns:
         tuple[pd.DataFrame, pd.DataFrame]: (d07_series_df, patient_mtss_df)
     """
-    os.makedirs(output_dir, exist_ok=True)
-    d07_series_df = parse_d07_csv(d07_csv_path)
-
+    d07_series_df = load_d07_metadata(d07_csv_path, validate=validate)
     unique_patients = d07_series_df["PatientID"].unique().tolist()
 
-    # Check for existing scores file
-    processed_scores_file = Path(output_dir) / "d07_patient_mtss_scores.csv"
-
-    if scores_path and os.path.exists(scores_path):
-        logger.info(f"Loading provided clinical scores from {scores_path}...")
-        if scores_path.endswith((".xlsx", ".xls")):
-            raw_scores = pd.read_excel(scores_path)
-        else:
-            raw_scores = pd.read_csv(scores_path)
-        patient_mtss_df = calculate_mtss_summary_scores(raw_scores)
-    elif processed_scores_file.exists():
-        logger.info(f"Loading cached D07 mTSS scores from {processed_scores_file}...")
-        patient_mtss_df = pd.read_csv(processed_scores_file)
-    else:
-        logger.info(
-            f"Generating correlated 102-item mTSS scores for {len(unique_patients)} D07 patients..."
-        )
-        clinical_df = None
-        if os.path.exists(clinical_filepath):
-            clinical_df = pd.read_csv(clinical_filepath)
-
-        patient_mtss_df = generate_d07_correlated_scores(
-            patient_ids=unique_patients,
-            clinical_df=clinical_df
-        )
-        patient_mtss_df.to_csv(processed_scores_file, index=False)
-        logger.info(f"Saved generated D07 mTSS scores to {processed_scores_file}")
-
+    patient_mtss_df = load_d07_clinical_scores(
+        scores_path=scores_path,
+        processed_dir=output_dir,
+        use_synthetic_fallback=use_synthetic_fallback,
+        patient_ids=unique_patients,
+        clinical_filepath=clinical_filepath,
+    )
     return d07_series_df, patient_mtss_df

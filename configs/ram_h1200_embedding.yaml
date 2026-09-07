@@ -1,0 +1,42 @@
+# RAM-H1200 Stage 3 Pretrained DenseNet-121 Feature Engineering Configuration
+# Strict Anti-Leakage & Frozen Backbone Mode
+
+seed: 42
+device: cpu
+
+backbone:
+  architecture: densenet121
+  weights: DEFAULT # torchvision.models.DenseNet121_Weights.DEFAULT (ImageNet-1k V1)
+  feature_dim: 1024
+  freeze_backbone: true # Backbone weights frozen during embedding extraction
+  enable_fine_tuning: false # Fine-tuning disabled by default
+
+dataset:
+  name: RAM-H1200
+  inventory_csv: artifacts/ram_h1200/dataset_inventory.csv
+  split_type: patient_disjoint
+  use_mock_data: false # Strict guard against silent synthetic generation
+
+preprocessing:
+  image_size: 224
+  replicate_channels: true
+  normalize_mean: [0.485, 0.456, 0.406]
+  normalize_std: [0.229, 0.224, 0.225]
+  enable_training_augmentation: false # Deterministic extraction
+
+extraction:
+  batch_size: 32
+  num_workers: 0
+
+baselines:
+  ra_classification:
+    model: logistic_regression
+    regularization_c: 1.0
+  damage_regression:
+    model: ridge_regression
+    alpha: 1.0
+
+artifacts:
+  output_dir: artifacts/ram_h1200
+  embeddings_dir: artifacts/ram_h1200/embeddings
+  figures_dir: artifacts/ram_h1200/figures
