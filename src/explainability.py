@@ -65,7 +65,6 @@ def explain_patient_assignment(
         
     # 5. Disease Duration
     p_dur = float(p["disease_duration_years"])
-    s["average_disease_duration_years"]
     if p_dur >= 12.0:
         bullets.append(f"Long-standing disease duration ({p_dur} years).")
     elif p_dur <= 3.0:

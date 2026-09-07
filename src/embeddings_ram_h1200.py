@@ -7,7 +7,6 @@ RAM-H1200: A Unified Evaluation and Dataset on Hand Radiographs for Rheumatoid A
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 from typing import Any
 
 import numpy as np

@@ -15,13 +15,12 @@ import json
 import logging
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
-from torch import nn
 from torch.utils.data import DataLoader
 
 # Add src to python path
@@ -125,7 +124,8 @@ def run_pipeline(config: dict) -> dict:
     # 5. Aggregate Patient-Level Image Embeddings (Mean Pooling across series)
     logger.info("Aggregating image features to patient level...")
     patient_ids = dataset.patient_ids
-    unique_pids = sorted(list(set(patient_ids)))
+    unique_pids = sorted(set(patient_ids))
+
 
     pid_to_indices: dict[str, list[int]] = {}
     for idx, pid in enumerate(patient_ids):
@@ -208,7 +208,7 @@ def run_pipeline(config: dict) -> dict:
         "n_clusters": n_clusters,
         "n_patients": len(unique_pids),
         "n_images": len(d07_df),
-        "computed_at": datetime.now(timezone.utc).isoformat(),
+        "computed_at": datetime.now(UTC).isoformat(),
     }
     logger.info(f"Clustering Metrics: Silhouette={sil_score:.4f}, DB={db_score:.4f}, CH={ch_score:.4f}")
 
@@ -240,7 +240,6 @@ def run_pipeline(config: dict) -> dict:
     # Rank clusters to assign distinct, informative phenotype names
     sorted_by_mtss = sorted(cluster_profiles.keys(), key=lambda k: cluster_profiles[k]["mean_total_mtss"])
     sorted_by_das28 = sorted(cluster_profiles.keys(), key=lambda k: cluster_profiles[k]["mean_das28"], reverse=True)
-    sorted_by_jsn = sorted(cluster_profiles.keys(), key=lambda k: cluster_profiles[k]["mean_jsn_score"], reverse=True)
 
     assigned = set()
     # 1. Severe Pan-articular (highest total mTSS)
@@ -264,10 +263,10 @@ def run_pipeline(config: dict) -> dict:
             break
 
     # 4. Remaining cluster: Predominant Cartilage Loss / JSN
-    for k in cluster_profiles.keys():
+    for k, profile in cluster_profiles.items():
         if k not in assigned:
-            cluster_profiles[k]["name"] = "Subtype 3: Long-Standing Cartilage Loss & Joint Narrowing"
-            cluster_profiles[k]["description"] = "Established chronic disease with marked cartilage loss and joint space narrowing out of proportion to active inflammation."
+            profile["name"] = "Subtype 3: Long-Standing Cartilage Loss & Joint Narrowing"
+            profile["description"] = "Established chronic disease with marked cartilage loss and joint space narrowing out of proportion to active inflammation."
             assigned.add(k)
 
     # 10. 2D Dimensionality Reduction (PCA & Visual Plot)
@@ -303,10 +302,10 @@ def run_pipeline(config: dict) -> dict:
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
 
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
+        _fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
 
         # Subplot 1: PCA Projection
-        scatter1 = ax1.scatter(
+        ax1.scatter(
             df_cohort["pca_x"],
             df_cohort["pca_y"],
             c=df_cohort["cluster"],
@@ -322,13 +321,14 @@ def run_pipeline(config: dict) -> dict:
         ax1.grid(True, linestyle="--", alpha=0.5)
 
         # Subplot 2: Clinical Structural Damage (Erosion vs JSN)
-        scatter2 = ax2.scatter(
+        ax2.scatter(
             df_cohort["total_erosion_score"],
             df_cohort["total_jsn_score"],
             c=df_cohort["cluster"],
             cmap="tab10",
             alpha=0.8,
             s=50,
+
             edgecolors="k",
             linewidths=0.5,
         )

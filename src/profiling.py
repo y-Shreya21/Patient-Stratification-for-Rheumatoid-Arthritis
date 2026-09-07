@@ -172,4 +172,4 @@ def generate_human_readable_summary(summaries: dict[str, Any]) -> str:
         )
         report.append(block)
     return "\n\n".join(report)
-import numpy as np
+

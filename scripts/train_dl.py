@@ -180,7 +180,7 @@ def save_run_metadata(config: dict, device_name: str, output_dir: str):
     
     git_commit = "unknown"
     try:
-        # nosec is applied to subprocess calls since the command array is static and vetted
+        # Subprocess call uses a fixed, static argument array
         git_commit = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode("utf-8").strip()  # nosec B603 B607
     except Exception as e:
         logger.debug(f"Could not resolve git commit hash: {e}")

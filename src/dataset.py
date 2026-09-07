@@ -1,6 +1,7 @@
 """Dataset class and utilities for loading MURA images, validating paths, and generating mock data."""
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -10,6 +11,9 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 from torchvision import transforms
+
+logger = logging.getLogger(__name__)
+
 
 
 def safe_resolve_path(root: str | Path, relative_path: str | Path) -> Path:
@@ -290,8 +294,9 @@ class D07JointXRayDataset(Dataset):
                         image = Image.open(candidate).convert("RGB")
                         img_loaded = True
                         break
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.debug("Candidate image failed loading %s: %s", candidate, e)
+
 
         if not img_loaded:
             if self.mock_fallback:

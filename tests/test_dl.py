@@ -1,20 +1,19 @@
 """Unit tests for the deep-learning and multimodal patient stratification components."""
 
 import os
-from pathlib import Path
 import shutil
 import tempfile
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 import torch
-import torch.nn as nn
-from torch.utils.data import DataLoader
 
-from dataset import ImageDataset, get_image_transform, generate_mock_dataset
-from model import DenseNetBinaryClassifier
-from embeddings import aggregate_patient_embeddings, ClinicalEncoder, MultimodalFusion
+from dataset import ImageDataset, generate_mock_dataset, get_image_transform
+from embeddings import ClinicalEncoder, MultimodalFusion, aggregate_patient_embeddings
 from gradcam import GradCAM
+from model import DenseNetBinaryClassifier
 
 
 @pytest.fixture
@@ -101,14 +100,17 @@ def test_patient_level_aggregation():
     # Mean pooling aggregation
     pat_embs_mean, df_meta_mean = aggregate_patient_embeddings(emb_array, rec_df, pooling="mean")
     assert pat_embs_mean.shape == (3, 2)
+    assert len(df_meta_mean) == 3
     np.testing.assert_array_almost_equal(pat_embs_mean[0], [2.0, 3.0])
     np.testing.assert_array_almost_equal(pat_embs_mean[1], [6.0, 7.0])
     
     # Max pooling aggregation
     pat_embs_max, df_meta_max = aggregate_patient_embeddings(emb_array, rec_df, pooling="max")
     assert pat_embs_max.shape == (3, 2)
+    assert len(df_meta_max) == 3
     np.testing.assert_array_almost_equal(pat_embs_max[0], [3.0, 4.0])
     np.testing.assert_array_almost_equal(pat_embs_max[1], [7.0, 8.0])
+
 
 
 def test_multimodal_fusion():
@@ -243,10 +245,10 @@ def test_label_aggregation_with_conflict():
         "image_path": ["img1.png", "img2.png"],
         "patient_id": ["patient00001", "patient00001"],
         "study_id": ["study1_positive", "study2_negative"],
-        "label": [1, 0]  # Conflicting study labels!
+        "label": [1, 0],
     })
     
-    pat_embs, df_meta = aggregate_patient_embeddings(emb_array, rec_df, pooling="mean")
+    _pat_embs, df_meta = aggregate_patient_embeddings(emb_array, rec_df, pooling="mean")
     
     assert len(df_meta) == 1
     assert df_meta.loc[0, "patient_id"] == "patient00001"
@@ -260,9 +262,8 @@ def test_safe_checkpoint_loading():
     from utils import validate_checkpoint_path
     
     # 1. Invalid extension
-    with tempfile.NamedTemporaryFile(suffix=".exe") as tmp:
-        with pytest.raises(ValueError, match="Invalid checkpoint extension"):
-            validate_checkpoint_path(tmp.name)
+    with tempfile.NamedTemporaryFile(suffix=".exe") as tmp, pytest.raises(ValueError, match="Invalid checkpoint extension"):
+        validate_checkpoint_path(tmp.name)
             
     # 2. Non-existent checkpoint
     with pytest.raises(FileNotFoundError, match="Checkpoint file not found"):
@@ -279,8 +280,8 @@ def test_dataset_mode_behavior(temp_mura_dataset):
         "device": "cpu",
         "data": {
             "mode": "invalid_mode",
-            "mura_root": temp_mura_dataset
-        }
+            "mura_root": temp_mura_dataset,
+        },
     }
     with pytest.raises(ValueError, match="Unknown data mode"):
         train_dl_pipeline(config_invalid)
@@ -291,8 +292,8 @@ def test_dataset_mode_behavior(temp_mura_dataset):
         "device": "cpu",
         "data": {
             "mode": "real",
-            "mura_root": "/tmp/nonexistent_dataset_root_123"
-        }
+            "mura_root": "/tmp/nonexistent_dataset_root_123",
+        },
     }
     with pytest.raises(FileNotFoundError, match="MURA dataset root not found"):
         train_dl_pipeline(config_real_missing)
@@ -307,7 +308,6 @@ def test_secret_and_config_validation():
     assert "seed" in config
     
     # Check for hardcoded API keys/passwords in config
-    for k, v in config.items():
+    for k in config:
         assert "password" not in str(k).lower()
         assert "key" not in str(k).lower()
-

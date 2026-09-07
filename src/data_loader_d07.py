@@ -25,7 +25,6 @@ from __future__ import annotations
 import csv
 import logging
 import os
-import re
 from pathlib import Path
 from typing import Any
 
@@ -79,19 +78,21 @@ FOOT_JSN_COLUMNS = [f"JSN_R_{joint}" for joint in FOOT_JSN_JOINTS] + [
 ANATOMICAL_JOINT_98_COLUMNS = (
     HAND_EROSION_COLUMNS + FOOT_EROSION_COLUMNS + HAND_JSN_COLUMNS + FOOT_JSN_COLUMNS
 )
-assert len(ANATOMICAL_JOINT_98_COLUMNS) == 98, f"Expected 98 joint sites, got {len(ANATOMICAL_JOINT_98_COLUMNS)}"
+if len(ANATOMICAL_JOINT_98_COLUMNS) != 98:
+    raise ValueError(f"Expected 98 joint sites, got {len(ANATOMICAL_JOINT_98_COLUMNS)}")
 
 # 4 Clinical Composite Subscores (completing the 102 scoring items)
 MTSS_SUMMARY_COLUMNS = [
     "hand_erosion_score",
     "foot_erosion_score",
     "hand_jsn_score",
-    "foot_jsn_score"
+    "foot_jsn_score",
 ]
 
 # Consolidated 102 mTSS items
 ALL_MTSS_102_COLUMNS = ANATOMICAL_JOINT_98_COLUMNS + MTSS_SUMMARY_COLUMNS
-assert len(ALL_MTSS_102_COLUMNS) == 102, f"Expected 102 items, got {len(ALL_MTSS_102_COLUMNS)}"
+if len(ALL_MTSS_102_COLUMNS) != 102:
+    raise ValueError(f"Expected 102 items, got {len(ALL_MTSS_102_COLUMNS)}")
 
 
 # --- Metadata Loading & Validation ---

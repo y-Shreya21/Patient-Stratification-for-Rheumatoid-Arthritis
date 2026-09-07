@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy.stats import chi2_contingency, fisher_exact, kruskal, mannwhitneyu
+from scipy.stats import chi2_contingency, kruskal
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 

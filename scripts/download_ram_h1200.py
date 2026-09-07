@@ -3,7 +3,9 @@ import os
 import sys
 import time
 from pathlib import Path
+
 from huggingface_hub import snapshot_download
+
 
 def download_ram_h1200(splits=("val", "test", "train"), target_dir="data/raw/ram_h1200/images"):
     target_path = Path(target_dir)
@@ -13,11 +15,12 @@ def download_ram_h1200(splits=("val", "test", "train"), target_dir="data/raw/ram
     print(f"Initiating download for splits: {splits} with patterns: {patterns}...")
     start_time = time.time()
     
-    snapshot_path = snapshot_download(
+    snapshot_path = snapshot_download(  # nosec B615
         repo_id="TokyoTechMagicYang/RAM-H1200-v1",
         repo_type="dataset",
+        revision="main",
         allow_patterns=patterns,
-        max_workers=12
+        max_workers=12,
     )
     print(f"Download complete in {time.time() - start_time:.2f}s! Stored at: {snapshot_path}")
     

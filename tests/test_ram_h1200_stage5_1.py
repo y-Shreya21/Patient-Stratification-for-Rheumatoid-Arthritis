@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -14,7 +15,6 @@ from statistical_validation_ram_h1200 import (
     compute_cliffs_delta,
     compute_descriptive_statistics,
     compute_dunn_posthoc,
-    run_categorical_validation,
     run_pairwise_validation,
     run_sensitivity_pairwise_validation,
 )

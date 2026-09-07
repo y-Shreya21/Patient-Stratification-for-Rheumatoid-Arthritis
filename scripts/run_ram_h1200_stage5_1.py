@@ -6,8 +6,8 @@ from __future__ import annotations
 import datetime
 import json
 import logging
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -58,15 +58,21 @@ def run_stage5_1_pipeline(config_path: str = "configs/ram_h1200_stage5_1.yaml"):
 
     # Invariant checks
     n_patients = len(assign_df)
-    assert n_patients == config["frozen_stage5"]["patient_count"], f"Expected {config['frozen_stage5']['patient_count']} patients, got {n_patients}"
-    assert assign_df["patient_id"].nunique() == 218, "Duplicate patient IDs found"
-    assert (assign_df["patient_id"].values == manifest_df["patient_id"].values).all(), "Patient ID alignment mismatch"
+    if n_patients != config["frozen_stage5"]["patient_count"]:
+        raise ValueError(f"Expected {config['frozen_stage5']['patient_count']} patients, got {n_patients}")
+    if assign_df["patient_id"].nunique() != 218:
+        raise ValueError("Duplicate patient IDs found")
+    if not (assign_df["patient_id"].values == manifest_df["patient_id"].values).all():
+        raise ValueError("Patient ID alignment mismatch")
 
     # Verify cluster counts
     cluster_counts = assign_df["cluster_id"].value_counts().to_dict()
-    assert cluster_counts.get(0, 0) == 99, f"Expected 99 patients in Cluster 0, got {cluster_counts.get(0, 0)}"
-    assert cluster_counts.get(1, 0) == 44, f"Expected 44 patients in Cluster 1, got {cluster_counts.get(1, 0)}"
-    assert cluster_counts.get(2, 0) == 75, f"Expected 75 patients in Cluster 2, got {cluster_counts.get(2, 0)}"
+    if cluster_counts.get(0, 0) != 99:
+        raise ValueError(f"Expected 99 patients in Cluster 0, got {cluster_counts.get(0, 0)}")
+    if cluster_counts.get(1, 0) != 44:
+        raise ValueError(f"Expected 44 patients in Cluster 1, got {cluster_counts.get(1, 0)}")
+    if cluster_counts.get(2, 0) != 75:
+        raise ValueError(f"Expected 75 patients in Cluster 2, got {cluster_counts.get(2, 0)}")
 
     logger.info(f"Verified 218 authoritative patients. Cluster distribution: C0={cluster_counts[0]}, C1={cluster_counts[1]}, C2={cluster_counts[2]}")
 
@@ -149,7 +155,7 @@ def run_stage5_1_pipeline(config_path: str = "configs/ram_h1200_stage5_1.yaml"):
             "numpy": np.__version__,
             "pandas": pd.__version__,
         },
-        "generation_timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "generation_timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(),
     }
 
     prov_path = Path(config["outputs"]["provenance_file"])
@@ -186,9 +192,9 @@ def generate_stage5_1_report(
     lines = []
     lines.append("# Stage 5.1 Master Report: Cluster Statistical Validation & Post-Hoc Analysis")
     lines.append("")
-    lines.append(f"**Generated**: {datetime.datetime.now(datetime.timezone.utc).isoformat()}")
-    lines.append(f"**Project**: Patient Stratification for Rheumatoid Arthritis")
-    lines.append(f"**Status**: STAGE 5.1 COMPLETE & FULLY VERIFIED")
+    lines.append(f"**Generated**: {datetime.datetime.now(datetime.UTC).isoformat()}")
+    lines.append("**Project**: Patient Stratification for Rheumatoid Arthritis")
+    lines.append("**Status**: STAGE 5.1 COMPLETE & FULLY VERIFIED")
     lines.append("")
     lines.append("## 1. Objective")
     lines.append("")
@@ -296,7 +302,7 @@ def generate_stage5_1_report(
     lines.append("")
     lines.append("## 13. RA Status Result")
     lines.append("")
-    lines.append(f"- **Contingency Table**: Cluster 0 = 98 RA / 1 Control; Cluster 1 = 44 RA / 0 Control; Cluster 2 = 75 RA / 0 Control.")
+    lines.append("- **Contingency Table**: Cluster 0 = 98 RA / 1 Control; Cluster 1 = 44 RA / 0 Control; Cluster 2 = 75 RA / 0 Control.")
     lines.append(f"- **Chi-Square Test**: $\\chi^2 = {cat_summary['chi2_statistic']:.3f}, p = {cat_summary['raw_p']:.4f}$ (Not significant).")
     lines.append("- **Interpretation**: As established in Stage 5, the single control subject is within Cluster 0; the clusters do not separate RA vs Control, but rather distinguish radiographic damage phenotypes among RA patients.")
     lines.append("")

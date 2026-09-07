@@ -6,18 +6,17 @@ from __future__ import annotations
 import datetime
 import json
 import logging
-import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.stats import pearsonr, spearmanr
-from sklearn.decomposition import PCA
 import yaml
+from sklearn.decomposition import PCA
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -25,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from evaluation_ram_h1200 import run_all_image_baselines
 from patient_embeddings_ram_h1200 import (
     aggregate_patient_embeddings,
-    build_patient_manifest,
     check_patient_embedding_integrity,
     compute_patient_distribution,
     compute_robustness_metrics,
@@ -93,8 +91,8 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
     dist_report_path = base_art_dir / "patient_distribution_report.md"
     with open(dist_report_path, "w") as f:
         f.write("# RAM-H1200 Patient Image Distribution & Cohort Report\n\n")
-        f.write(f"**Generated**: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\n")
-        f.write(f"**Authoritative Source**: `artifacts/ram_h1200/embeddings/image_embedding_manifest.csv`\n\n")
+        f.write(f"**Generated**: {datetime.datetime.now(datetime.UTC).isoformat()}\n")
+        f.write("**Authoritative Source**: `artifacts/ram_h1200/embeddings/image_embedding_manifest.csv`\n\n")
         f.write("## 1. Executive Cohort Summary\n\n")
         f.write(f"- **Total Radiographs**: {dist_info['total_images']:,}\n")
         f.write(f"- **Unique Patients**: {dist_info['unique_patients']}\n")
@@ -103,17 +101,14 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
         f.write(f"- **Min / Max Images per Patient**: {dist_info['min_images_per_patient']} / {dist_info['max_images_per_patient']}\n\n")
         f.write("## 2. Percentile Distribution\n\n")
         f.write("| Percentile | Images per Patient |\n| :--- | :--- |\n")
-        for p_k, p_v in dist_info["percentiles"].items():
-            f.write(f"| **{p_k.upper()}** | {p_v:.1f} |\n")
+        f.writelines(f"| **{p_k.upper()}** | {p_v:.1f} |\n" for p_k, p_v in dist_info["percentiles"].items())
         f.write("\n## 3. Split Breakdown (Patient-Disjoint Partitions)\n\n")
         f.write("| Split | Patients | Images | Min Img/Pt | Max Img/Pt | Mean Img/Pt | Median Img/Pt | Std Img/Pt |\n")
         f.write("| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n")
-        for sp_name, sp_d in dist_info["splits"].items():
-            f.write(f"| **{sp_name.capitalize()}** | {sp_d['unique_patients']} | {sp_d['total_images']} | {sp_d['min_images_per_patient']} | {sp_d['max_images_per_patient']} | {sp_d['mean_images_per_patient']:.2f} | {sp_d['median_images_per_patient']:.1f} | {sp_d['std_images_per_patient']:.2f} |\n")
+        f.writelines(f"| **{sp_name.capitalize()}** | {sp_d['unique_patients']} | {sp_d['total_images']} | {sp_d['min_images_per_patient']} | {sp_d['max_images_per_patient']} | {sp_d['mean_images_per_patient']:.2f} | {sp_d['median_images_per_patient']:.1f} | {sp_d['std_images_per_patient']:.2f} |\n" for sp_name, sp_d in dist_info["splits"].items())
         f.write("\n## 4. Laterality Breakdown\n\n")
         lat_counts = dist_info["patient_distribution_df"]["laterality_status"].value_counts().to_dict()
-        for lat_k, lat_v in lat_counts.items():
-            f.write(f"- **{lat_k.replace('_', ' ').capitalize()}**: {lat_v} patients ({lat_v / dist_info['unique_patients'] * 100:.1f}%)\n")
+        f.writelines(f"- **{lat_k.replace('_', ' ').capitalize()}**: {lat_v} patients ({lat_v / dist_info['unique_patients'] * 100:.1f}%)\n" for lat_k, lat_v in lat_counts.items())
     logger.info(f"Generated {dist_report_path}")
 
     # TASK 3: Duplicate Handling & Sensitivity Analysis
@@ -124,7 +119,7 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
     dup_report_path = base_art_dir / "duplicate_sensitivity_report.md"
     with open(dup_report_path, "w") as f:
         f.write("# RAM-H1200 Patient Representation Duplicate Sensitivity Report\n\n")
-        f.write(f"**Generated**: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\n")
+        f.write(f"**Generated**: {datetime.datetime.now(datetime.UTC).isoformat()}\n")
         f.write("**Stage 3.1 Audit Reference**: `artifacts/ram_h1200/duplicate_resolution.csv`\n\n")
         f.write("## 1. Executive Summary\n\n")
         f.write("Stage 3.1 identified 6 duplicate image pairs (12 images). 4 pairs were same-patient duplicate exports, and 2 pairs formed a single cross-patient duplicate relationship between Patient **178** and Patient **68**.\n\n")
@@ -219,20 +214,20 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
     integrity_report_path = base_art_dir / "patient_embedding_integrity_report.md"
     with open(integrity_report_path, "w") as f:
         f.write("# RAM-H1200 Patient Embedding Integrity & Verification Report\n\n")
-        f.write(f"**Generated**: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\n\n")
+        f.write(f"**Generated**: {datetime.datetime.now(datetime.UTC).isoformat()}\n\n")
         f.write("## 1. Integrity Verification Checklist (10 Invariant Criteria)\n\n")
         f.write("| Check ID | Verification Rule | Mean Primary | Median Primary | Trimmed Primary | Bilateral Primary | Mean Sensitivity | Status |\n")
         f.write("| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n")
         f.write(f"| **INV-1** | One Row per Patient (N={dist_info['unique_patients']}) | {integrity_mean_prim['n_patients']} | {integrity_med_prim['n_patients']} | {integrity_trim_prim['n_patients']} | {integrity_bilat_prim['n_patients']} | {integrity_mean_sens['n_patients']} | ✅ PASS |\n")
-        f.write(f"| **INV-2** | Exactly 1 Vector per Patient | Yes | Yes | Yes | Yes | Yes | ✅ PASS |\n")
+        f.write("| **INV-2** | Exactly 1 Vector per Patient | Yes | Yes | Yes | Yes | Yes | ✅ PASS |\n")
         f.write(f"| **INV-3** | Correct Dimension | {integrity_mean_prim['embedding_shape'][1]}D | {integrity_med_prim['embedding_shape'][1]}D | {integrity_trim_prim['embedding_shape'][1]}D | {integrity_bilat_prim['embedding_shape'][1]}D | {integrity_mean_sens['embedding_shape'][1]}D | ✅ PASS |\n")
         f.write(f"| **INV-4** | Zero NaN Values | {not integrity_mean_prim['has_nan']} | {not integrity_med_prim['has_nan']} | {not integrity_trim_prim['has_nan']} | {not integrity_bilat_prim['has_nan']} | {not integrity_mean_sens['has_nan']} | ✅ PASS |\n")
         f.write(f"| **INV-5** | Zero Inf Values | {not integrity_mean_prim['has_inf']} | {not integrity_med_prim['has_inf']} | {not integrity_trim_prim['has_inf']} | {not integrity_bilat_prim['has_inf']} | {not integrity_mean_sens['has_inf']} | ✅ PASS |\n")
         f.write(f"| **INV-6** | Zero Zero Vectors | {integrity_mean_prim['zero_vectors'] == 0} | {integrity_med_prim['zero_vectors'] == 0} | {integrity_trim_prim['zero_vectors'] == 0} | {integrity_bilat_prim['zero_vectors'] == 0} | {integrity_mean_sens['zero_vectors'] == 0} | ✅ PASS |\n")
-        f.write(f"| **INV-7** | Patient ID Manifest Alignment | Exact | Exact | Exact | Exact | Exact | ✅ PASS |\n")
-        f.write(f"| **INV-8** | Split Alignment | Exact | Exact | Exact | Exact | Exact | ✅ PASS |\n")
-        f.write(f"| **INV-9** | Zero Cross-Split Patient Leakage | 0% | 0% | 0% | 0% | 0% | ✅ PASS |\n")
-        f.write(f"| **INV-10**| Zero Cross-Patient Image Mixing | Verified | Verified | Verified | Verified | Verified | ✅ PASS |\n\n")
+        f.write("| **INV-7** | Patient ID Manifest Alignment | Exact | Exact | Exact | Exact | Exact | ✅ PASS |\n")
+        f.write("| **INV-8** | Split Alignment | Exact | Exact | Exact | Exact | Exact | ✅ PASS |\n")
+        f.write("| **INV-9** | Zero Cross-Split Patient Leakage | 0% | 0% | 0% | 0% | 0% | ✅ PASS |\n")
+        f.write("| **INV-10**| Zero Cross-Patient Image Mixing | Verified | Verified | Verified | Verified | Verified | ✅ PASS |\n\n")
         f.write("## 2. Embedding Norm Statistics\n\n")
         f.write("| Representation | Min L2 Norm | Max L2 Norm | Mean L2 Norm |\n")
         f.write("| :--- | :--- | :--- | :--- |\n")
@@ -341,7 +336,7 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
     analysis_report_path = base_art_dir / "patient_embedding_analysis.md"
     with open(analysis_report_path, "w") as f:
         f.write("# RAM-H1200 Patient-Level Exploratory Embedding Analysis\n\n")
-        f.write(f"**Generated**: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\n\n")
+        f.write(f"**Generated**: {datetime.datetime.now(datetime.UTC).isoformat()}\n\n")
         f.write("## 1. Dimensionality & Variance Structure\n\n")
         f.write(f"- **Top 2 PCs Explained Variance**: {exp_var[0]*100:.2f}% + {exp_var[1]*100:.2f}% = {(exp_var[0] + exp_var[1])*100:.2f}%\n")
         f.write(f"- **Top 10 PCs Cumulative Explained Variance**: {np.sum(exp_var)*100:.2f}%\n\n")
@@ -376,7 +371,7 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
     vs_report_path = base_art_dir / "patient_vs_image_baseline.md"
     with open(vs_report_path, "w") as f:
         f.write("# RAM-H1200 Patient-Level vs. Image-Level Baseline Comparison\n\n")
-        f.write(f"**Generated**: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\n\n")
+        f.write(f"**Generated**: {datetime.datetime.now(datetime.UTC).isoformat()}\n\n")
         f.write("## 1. Executive Summary\n\n")
         f.write("This report benchmarks patient-level aggregated representations (Stage 4) against image-level individual radiograph baselines (Stage 3) on the exact same patient-disjoint splits.\n\n")
         f.write("## 2. Structural Joint Damage Regression (Validation Partition Selection)\n\n")
@@ -438,7 +433,7 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
             "numpy": np.__version__,
             "pandas": pd.__version__,
         },
-        "generation_timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "generation_timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(),
         "source_artifacts": {
             "image_embeddings_npy": "artifacts/ram_h1200/embeddings/image_embeddings.npy",
             "image_manifest_csv": "artifacts/ram_h1200/embeddings/image_embedding_manifest.csv",
@@ -456,7 +451,7 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
     stage4_report_path = base_art_dir / "stage4_report.md"
     with open(stage4_report_path, "w") as f:
         f.write("# Stage 4: Patient-Level Representation & Embedding Aggregation\n\n")
-        f.write(f"**Generated**: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\n")
+        f.write(f"**Generated**: {datetime.datetime.now(datetime.UTC).isoformat()}\n")
         f.write("**Status**: STAGE 4 COMPLETE & FULLY VERIFIED\n\n")
 
         # 1. Objective
@@ -465,10 +460,10 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
 
         # 2. Authoritative Dataset
         f.write("## 2. Authoritative Dataset\n\n")
-        f.write(f"- **Dataset Source**: RAM-H1200 (Tokyo Tech / RIKEN, arXiv:2605.05616, CC BY-NC-SA 4.0)\n")
-        f.write(f"- **Authoritative Manifest**: `artifacts/ram_h1200/embeddings/image_embedding_manifest.csv`\n")
+        f.write("- **Dataset Source**: RAM-H1200 (Tokyo Tech / RIKEN, arXiv:2605.05616, CC BY-NC-SA 4.0)\n")
+        f.write("- **Authoritative Manifest**: `artifacts/ram_h1200/embeddings/image_embedding_manifest.csv`\n")
         f.write(f"- **Image Embedding Input**: `artifacts/ram_h1200/embeddings/image_embeddings.npy` (Shape: `{image_embeddings.shape}`)\n")
-        f.write(f"- **Synthetic Image / Variable Status**: Strictly 0 synthetic images, 0 synthetic clinical variables.\n\n")
+        f.write("- **Synthetic Image / Variable Status**: Strictly 0 synthetic images, 0 synthetic clinical variables.\n\n")
 
         # 3. Patient Cohort
         f.write("## 3. Patient Cohort\n\n")
@@ -476,7 +471,7 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
         f.write(f"- **Train Partition**: {integrity_mean_prim['train_patients']} patients ({dist_info['splits']['train']['total_images']} images)\n")
         f.write(f"- **Validation Partition**: {integrity_mean_prim['val_patients']} patients ({dist_info['splits']['val']['total_images']} images)\n")
         f.write(f"- **Test Partition**: {integrity_mean_prim['test_patients']} patients ({dist_info['splits']['test']['total_images']} images)\n")
-        f.write(f"- **Cross-Split Patient Overlap**: **0.0% (Strictly Disjoint)**\n\n")
+        f.write("- **Cross-Split Patient Overlap**: **0.0% (Strictly Disjoint)**\n\n")
 
         # 4. Patient Image Distribution
         f.write("## 4. Patient Image Distribution\n\n")
@@ -524,18 +519,18 @@ def run_stage4_pipeline(config_path: str = "configs/ram_h1200_stage4.yaml"):
         f.write("| :--- | :--- | :--- | :--- |\n")
         f.write(f"| **INV-1** | One Row per Patient | {integrity_mean_prim['n_patients']} | ✅ PASS |\n")
         f.write(f"| **INV-2** | Exactly 1 Vector per Patient | Shape `{emb_mean_prim.shape}` | ✅ PASS |\n")
-        f.write(f"| **INV-3** | Correct Dimensionality | 1024-D / 2048-D | ✅ PASS |\n")
-        f.write(f"| **INV-4** | Zero NaN Values | 0 NaNs | ✅ PASS |\n")
-        f.write(f"| **INV-5** | Zero Inf Values | 0 Infs | ✅ PASS |\n")
-        f.write(f"| **INV-6** | Zero Zero-Vectors | 0 zero vectors | ✅ PASS |\n")
-        f.write(f"| **INV-7** | Monotonic Manifest Alignment | 100% matched | ✅ PASS |\n")
-        f.write(f"| **INV-8** | Split Label Preservation | Exact | ✅ PASS |\n")
-        f.write(f"| **INV-9** | Zero Cross-Split Patient Leakage | 0.0% overlap | ✅ PASS |\n")
-        f.write(f"| **INV-10**| Zero Cross-Patient Mixing | Verified | ✅ PASS |\n\n")
+        f.write("| **INV-3** | Correct Dimensionality | 1024-D / 2048-D | ✅ PASS |\n")
+        f.write("| **INV-4** | Zero NaN Values | 0 NaNs | ✅ PASS |\n")
+        f.write("| **INV-5** | Zero Inf Values | 0 Infs | ✅ PASS |\n")
+        f.write("| **INV-6** | Zero Zero-Vectors | 0 zero vectors | ✅ PASS |\n")
+        f.write("| **INV-7** | Monotonic Manifest Alignment | 100% matched | ✅ PASS |\n")
+        f.write("| **INV-8** | Split Label Preservation | Exact | ✅ PASS |\n")
+        f.write("| **INV-9** | Zero Cross-Split Patient Leakage | 0.0% overlap | ✅ PASS |\n")
+        f.write("| **INV-10**| Zero Cross-Patient Mixing | Verified | ✅ PASS |\n\n")
 
         # 11. Image Count Robustness
         f.write("## 11. Image Count Robustness\n\n")
-        f.write(f"- **Association between Image Count and Representation Magnitude**:\n")
+        f.write("- **Association between Image Count and Representation Magnitude**:\n")
         f.write(f"  - Pearson r: `{robustness_info['norm_vs_count_pearson_r']:.3f}` (p = `{robustness_info['norm_vs_count_pearson_p']:.3e}`)\n")
         f.write(f"  - Spearman r: `{robustness_info['norm_vs_count_spearman_r']:.3f}` (p = `{robustness_info['norm_vs_count_spearman_p']:.3e}`)\n")
         f.write(f"- **Mean Intra-Patient Image-to-Centroid Cosine Similarity**: `{robustness_info['mean_intra_patient_cosine_sim']:.4f}`\n")

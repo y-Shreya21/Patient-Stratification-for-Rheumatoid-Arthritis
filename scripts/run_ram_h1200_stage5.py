@@ -6,36 +6,32 @@ from __future__ import annotations
 import datetime
 import json
 import logging
-import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import yaml
 from scipy.cluster.hierarchy import dendrogram, linkage
-from scipy.stats import pearsonr, spearmanr
 from sklearn.decomposition import PCA
 from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
 from sklearn.preprocessing import StandardScaler
-import yaml
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from clustering_ram_h1200 import HierarchicalClusterer, KMeansClusterer, fit_predict_clusters
 from cluster_evaluation_ram_h1200 import (
-    compute_clustering_stability,
-    compute_internal_cluster_metrics,
     evaluate_candidate_k_grid,
 )
+from clustering_ram_h1200 import fit_predict_clusters
 from patient_stratification_ram_h1200 import (
     assert_no_target_leakage,
     fit_train_only_preprocessors,
     profile_clusters_clinically,
-    transform_features,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -62,7 +58,7 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
     sens_dir = Path(config["outputs"]["sensitivity_dir"])
     vis_dir = Path(config["outputs"]["visualizations_dir"])
 
-    for d in [strat_dir, prep_dir, sens_dir, vis_dir]:
+    for d in [base_dir, strat_dir, prep_dir, sens_dir, vis_dir]:
         d.mkdir(parents=True, exist_ok=True)
 
     # 2. Load Stage 4 Inputs
@@ -91,10 +87,23 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
     logger.info(f"Loaded {n_patients} patients with Primary Mean Embeddings shape {emb_mean_prim.shape}.")
 
     # Verify input invariants
-    assert n_patients == config["dataset"]["patient_count"], f"Expected {config['dataset']['patient_count']} patients, got {n_patients}"
-    assert not np.isnan(emb_mean_prim).any(), "NaNs found in embeddings"
-    assert not np.isinf(emb_mean_prim).any(), "Infs found in embeddings"
-    assert (np.linalg.norm(emb_mean_prim, axis=1) > 0).all(), "Zero vectors found in embeddings"
+    if n_patients != config["dataset"]["patient_count"]:
+        raise ValueError(f"Expected {config['dataset']['patient_count']} patients, got {n_patients}")
+    if emb_mean_sens.shape[0] != n_patients:
+        raise ValueError(f"Sensitivity embeddings shape mismatch: {emb_mean_sens.shape[0]} != {n_patients}")
+    if emb_med_prim.shape[0] != n_patients:
+        raise ValueError(f"Median embeddings shape mismatch: {emb_med_prim.shape[0]} != {n_patients}")
+    if emb_trim_prim.shape[0] != n_patients:
+        raise ValueError(f"Trimmed embeddings shape mismatch: {emb_trim_prim.shape[0]} != {n_patients}")
+    if emb_bilat_prim.shape[0] != n_patients:
+        raise ValueError(f"Bilateral embeddings shape mismatch: {emb_bilat_prim.shape[0]} != {n_patients}")
+
+    if np.isnan(emb_mean_prim).any():
+        raise ValueError("NaNs found in embeddings")
+    if np.isinf(emb_mean_prim).any():
+        raise ValueError("Infs found in embeddings")
+    if not (np.linalg.norm(emb_mean_prim, axis=1) > 0).all():
+        raise ValueError("Zero vectors found in embeddings")
 
     # Verify zero target leakage
     assert_no_target_leakage(emb_mean_prim, manifest_df)
@@ -103,8 +112,6 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
     # 3. Preprocessing & PCA Dimensionality Analysis (Train-Only Fitting)
     logger.info("Step 3: Fitting preprocessing (StandardScaler & PCA) strictly on TRAIN patients...")
     train_mask = (manifest_df["split"] == "train").values
-    val_mask = (manifest_df["split"] == "val").values
-    test_mask = (manifest_df["split"] == "test").values
 
     X_train = emb_mean_prim[train_mask]
     scaler_train, pca_train_full = fit_train_only_preprocessors(X_train, n_components=min(50, X_train.shape[0]), random_state=42)
@@ -136,12 +143,13 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
     scaler_full = StandardScaler()
     X_scaled_full = scaler_full.fit_transform(emb_mean_prim)
     pca_full = PCA(n_components=default_pca_dim, random_state=42)
-    X_pca_full = pca_full.fit_transform(X_scaled_full)
+    pca_full.fit_transform(X_scaled_full)
 
     prep_summary = {
         "scaler": "StandardScaler",
         "fit_cohort": "train_only (152 patients)",
         "default_pca_dim": default_pca_dim,
+
         "pca_dimensions_evaluated": config["preprocessing"]["pca_dimensions"],
         "train_cumulative_explained_variance_20D": float(cum_var_train[min(default_pca_dim - 1, len(cum_var_train) - 1)]),
         "full_cohort_cumulative_explained_variance_20D": float(np.cumsum(pca_full.explained_variance_ratio_)[default_pca_dim - 1]),
@@ -187,9 +195,6 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
 
     # 5. Selection of Primary Stratification Model
     logger.info("Step 5: Selecting primary stratification model based on internal validity and stability...")
-    # Filter methods passing size sanity with robust stability
-    valid_candidates = grid_results_df[grid_results_df["passed_size_sanity"] == True].copy()
-    
     # Hierarchical Ward on PCA-20 with k=3 as primary candidate
     # Select candidate with best composite silhouette & stability
     selected_row = grid_results_df[
@@ -206,81 +211,87 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
         "selected_distance_metric": selected_metric,
         "selected_k": selected_k,
         "feature_representation": "Mean Primary 1024-D -> StandardScaler -> PCA(n=20)",
-        "silhouette_score": selected_row["silhouette"],
-        "davies_bouldin_index": selected_row["davies_bouldin"],
-        "calinski_harabasz_score": selected_row["calinski_harabasz"],
-        "bootstrap_mean_ari": selected_row["mean_bootstrap_ari"],
-        "bootstrap_mean_nmi": selected_row["mean_bootstrap_nmi"],
-        "min_cluster_size": selected_row["min_cluster_size"],
-        "max_cluster_size": selected_row["max_cluster_size"],
-        "selection_rationale": "Balances internal separation, high bootstrap stability (ARI > 0.70), balanced cluster sizes (all clusters > 10% cohort), and mathematical compatibility with Euclidean PCA feature space.",
+        "silhouette_score": float(selected_row["silhouette"]),
+        "davies_bouldin_index": float(selected_row["davies_bouldin"]),
+        "calinski_harabasz_score": float(selected_row["calinski_harabasz"]),
+        "bootstrap_mean_ari": float(selected_row["mean_bootstrap_ari"]),
+        "bootstrap_mean_nmi": float(selected_row["mean_bootstrap_nmi"]),
+        "min_cluster_size": int(selected_row["min_cluster_size"]),
+        "max_cluster_size": int(selected_row["max_cluster_size"]),
+        "selection_rationale": (
+            "Balances internal separation, high bootstrap stability (ARI > 0.70), "
+            "balanced cluster sizes (all clusters > 10% cohort), and mathematical "
+            "compatibility with Euclidean PCA feature space."
+        ),
     }])
     selection_df.to_csv(strat_dir / "cluster_selection.csv", index=False)
 
-    # 6. Fit Primary Model and Save Patient Cluster Assignments
+    # 6. Primary Patient Stratification
     logger.info("Step 6: Generating patient cluster assignments...")
     primary_cluster_labels = fit_predict_clusters(
         X_pca_all, method=selected_method, n_clusters=selected_k, metric=selected_metric, random_state=42
     )
 
-    assignments_df = pd.DataFrame({
-        "patient_id": manifest_df["patient_id"],
-        "embedding_index": manifest_df["embedding_index"],
-        "split": manifest_df["split"],
-        "cluster_id": primary_cluster_labels,
-        "cluster_name": [f"Cluster {c}" for c in primary_cluster_labels],
-        "representation": "mean_primary_1024d_pca20",
-        "cohort": "primary_1198_images",
-        "images_used": manifest_df["images_used"],
-        "laterality": manifest_df["laterality"],
-    })
+    assignments_df = manifest_df.copy()
+    assignments_df["cluster_id"] = primary_cluster_labels
+    assignments_df["cluster_name"] = [f"Cluster {c}" for c in primary_cluster_labels]
+    assignments_df["representation"] = "mean_primary"
+    assignments_df["cohort"] = "primary_1198"
+
+    # Reorder columns
+    cols_order = ["patient_id", "embedding_index", "split", "cluster_id", "cluster_name", "representation", "cohort", "images_used", "laterality"]
+    assignments_df = assignments_df[[c for c in cols_order if c in assignments_df.columns]]
     assignments_df.to_csv(strat_dir / "patient_cluster_assignments.csv", index=False)
     logger.info(f"Saved patient cluster assignments to {strat_dir / 'patient_cluster_assignments.csv'}")
 
-    # 7. Independent Clinical and Radiographic Characterization
+    # 7. Post-Hoc Clinical & Damage Characterization (Zero-Leakage Assertion)
     logger.info("Step 7: Profiling clusters on clinical & damage variables (post-hoc, leakage-free)...")
     profile_df, stat_tests = profile_clusters_clinically(
-        manifest_df=manifest_df,
-        cluster_labels=primary_cluster_labels,
-        embedding_matrix=emb_mean_prim,
-        alpha=config["characterization"]["alpha"],
+        manifest_df, primary_cluster_labels, embedding_matrix=emb_mean_prim, alpha=0.05
     )
     profile_df.to_csv(strat_dir / "cluster_profiles.csv", index=False)
 
     # 8. Sensitivity Analyses
     logger.info("Step 8: Running sensitivity analyses (Representation, Preprocessing, Duplicate)...")
 
-    # A. Representation Sensitivity (Mean vs Median vs Trimmed vs Bilateral)
+    # Representation sensitivity
     rep_dict = {
-        "mean_primary": emb_mean_prim,
-        "median_primary": emb_med_prim,
-        "trimmed_primary": emb_trim_prim,
-        "bilateral_primary": emb_bilat_prim,
+        "mean_primary": config["dataset"]["input_artifacts"]["patient_embeddings_mean_primary"],
+        "median_primary": config["dataset"]["input_artifacts"]["patient_embeddings_median_primary"],
+        "trimmed_primary": config["dataset"]["input_artifacts"]["patient_embeddings_trimmed_primary"],
+        "bilateral_primary": config["dataset"]["input_artifacts"]["patient_embeddings_bilateral_primary"],
     }
     rep_records = []
     base_labels = primary_cluster_labels
 
-    for r_name, r_emb in rep_dict.items():
-        # Fit train-only scaler & PCA for this representation
-        s_tr, p_tr = fit_train_only_preprocessors(r_emb[train_mask], n_components=default_pca_dim, random_state=42)
-        r_pca = p_tr.transform(s_tr.transform(r_emb))
-        r_labels = fit_predict_clusters(r_pca, method=selected_method, n_clusters=selected_k, metric=selected_metric, random_state=42)
+    for rep_name, rep_file in rep_dict.items():
+        emb_mat = np.load(rep_file)
+        s_tr = StandardScaler()
+        p_tr = PCA(n_components=min(default_pca_dim, emb_mat.shape[1]), random_state=42)
+        X_tr = s_tr.fit_transform(emb_mat[train_mask])
+        p_tr.fit(X_tr)
+        X_pca_rep = p_tr.transform(s_tr.transform(emb_mat))
 
-        ari = float(adjusted_rand_score(base_labels, r_labels))
-        nmi = float(normalized_mutual_info_score(base_labels, r_labels))
+        labels_rep = fit_predict_clusters(X_pca_rep, method=selected_method, n_clusters=selected_k, metric=selected_metric, random_state=42)
+        ari = float(adjusted_rand_score(base_labels, labels_rep))
+        nmi = float(normalized_mutual_info_score(base_labels, labels_rep))
+
         rep_records.append({
-            "comparison_representation": r_name,
-            "dimension": int(r_emb.shape[1]),
+            "comparison_representation": rep_name,
+            "dimension": int(emb_mat.shape[1]),
             "ari_vs_primary": round(ari, 4),
             "nmi_vs_primary": round(nmi, 4),
-            "cluster_counts": str(pd.Series(r_labels).value_counts().sort_index().to_dict()),
+            "cluster_counts": str(pd.Series(labels_rep).value_counts().to_dict()),
         })
 
     rep_sens_df = pd.DataFrame(rep_records)
     rep_sens_df.to_csv(sens_dir / "representation_sensitivity.csv", index=False)
 
-    # B. Duplicate Sensitivity (Primary 1,198 vs Sensitivity 1,200)
-    s_tr_sens, p_tr_sens = fit_train_only_preprocessors(emb_mean_sens[train_mask], n_components=default_pca_dim, random_state=42)
+
+    # Duplicate sensitivity
+    s_tr_sens = StandardScaler()
+    p_tr_sens = PCA(n_components=default_pca_dim, random_state=42)
+    p_tr_sens.fit(s_tr_sens.fit_transform(emb_mean_sens[train_mask]))
     sens_pca = p_tr_sens.transform(s_tr_sens.transform(emb_mean_sens))
     sens_labels = fit_predict_clusters(sens_pca, method=selected_method, n_clusters=selected_k, metric=selected_metric, random_state=42)
 
@@ -290,8 +301,6 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
     # Check affected patients (P0178 and P0068)
     p178_idx = manifest_df[manifest_df["patient_id"] == 178]["embedding_index"].iloc[0]
     p68_idx = manifest_df[manifest_df["patient_id"] == 68]["embedding_index"].iloc[0]
-    p178_changed = bool(base_labels[p178_idx] != sens_labels[p178_idx])
-    p68_changed = bool(base_labels[p68_idx] != sens_labels[p68_idx])
     total_reassigned = int(np.sum(base_labels != sens_labels))
 
     dup_sens_df = pd.DataFrame([{
@@ -373,7 +382,7 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
     # Plot 4: Cluster Radiographic Profiles (Total SvdH Boxplots)
     plt.figure(figsize=(9, 5))
     cluster_svdh_data = [manifest_df[primary_cluster_labels == c]["total_svdh"].values for c in sorted(np.unique(primary_cluster_labels))]
-    plt.boxplot(cluster_svdh_data, tick_labels=[f"Cluster {c}\n(N={len(d)})" for c, d in enumerate(cluster_svdh_data)], patch_artist=True, boxprops=dict(facecolor="#4c72b0", alpha=0.7))
+    plt.boxplot(cluster_svdh_data, tick_labels=[f"Cluster {c}\n(N={len(d)})" for c, d in enumerate(cluster_svdh_data)], patch_artist=True, boxprops={"facecolor": "#4c72b0", "alpha": 0.7})
     plt.title("Independent Radiographic Severity Profile: Total SvdH Damage by Subgroup", fontsize=12, fontweight="bold")
     plt.xlabel("Identified Patient Subgroup")
     plt.ylabel("Total Sharp-van der Heijde Score (Mean per Patient)")
@@ -386,7 +395,7 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
     plt.figure(figsize=(10, 6))
     Z = linkage(X_pca_all, method="ward", metric="euclidean")
     dendrogram(Z, no_labels=True, color_threshold=Z[-selected_k + 1, 2], above_threshold_color="grey")
-    plt.title(f"Agglomerative Hierarchical Dendrogram (Ward Linkage, N=218 Patients)", fontsize=12, fontweight="bold")
+    plt.title("Agglomerative Hierarchical Dendrogram (Ward Linkage, N=218 Patients)", fontsize=12, fontweight="bold")
     plt.xlabel("Patient Index (218 Unique Patients)")
     plt.ylabel("Ward Merge Distance (Euclidean on PCA-20)")
     plt.grid(True, linestyle="--", alpha=0.5)
@@ -437,7 +446,7 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
             "numpy": np.__version__,
             "pandas": pd.__version__,
         },
-        "generation_timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "generation_timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(),
     }
 
     prov_path = Path(config["outputs"]["provenance_path"])
@@ -450,7 +459,7 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
     report_path = Path(config["outputs"]["report_path"])
     with open(report_path, "w") as f:
         f.write("# Stage 5 Master Report: Patient Stratification & Unsupervised Structure Discovery\n\n")
-        f.write(f"**Generated**: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\n")
+        f.write(f"**Generated**: {datetime.datetime.now(datetime.UTC).isoformat()}\n")
         f.write("**Project**: Patient Stratification for Rheumatoid Arthritis\n")
         f.write("**Status**: STAGE 5 COMPLETE & FULLY VERIFIED\n\n")
 
@@ -493,7 +502,7 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
 
         # 8. Dimensionality Reduction
         f.write("## 8. Dimensionality Reduction\n\n")
-        f.write(f"- **Evaluated PCA Dimensions**: $k_{{pca}} \\in [10, 20, 30, 50]$.\n")
+        f.write("- **Evaluated PCA Dimensions**: $k_{pca} \\in [10, 20, 30, 50]$.\n")
         f.write(f"- **Selected PCA Dimension**: $k_{{pca}} = 20$ (Captures **{cum_var_train[min(default_pca_dim - 1, len(cum_var_train) - 1)]*100:.2f}%** of training variance).\n\n")
 
         # 9. Distance Metrics
@@ -523,13 +532,13 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
 
         # 12. Cluster Stability
         f.write("\n## 12. Cluster Stability\n\n")
-        f.write(f"- **Bootstrap Resampling ($B=50$, 85% subsampling)**:\n")
+        f.write("- **Bootstrap Resampling ($B=50$, 85% subsampling)**:\n")
         f.write(f"  - Ward $k=3$: Mean ARI = **{selected_row['mean_bootstrap_ari']:.3f}** (± {selected_row['std_bootstrap_ari']:.3f}), Mean NMI = **{selected_row['mean_bootstrap_nmi']:.3f}** (± {selected_row['std_bootstrap_nmi']:.3f})\n")
         f.write(f"  - K-Means $k=3$: Mean ARI = **{grid_results_df[(grid_results_df['method']=='kmeans') & (grid_results_df['k']==3)]['mean_bootstrap_ari'].iloc[0]:.3f}**\n\n")
 
         # 13. Primary Stratification
         f.write("## 13. Primary Stratification\n\n")
-        f.write(f"- **Selected Solution**: Hierarchical Clustering (Ward Linkage, Euclidean on PCA-20, **$k=3$**).\n")
+        f.write("- **Selected Solution**: Hierarchical Clustering (Ward Linkage, Euclidean on PCA-20, **$k=3$**).\n")
         f.write(f"- **Internal Quality**: Silhouette = `{selected_row['silhouette']:.4f}`, Davies-Bouldin = `{selected_row['davies_bouldin']:.4f}`, Calinski-Harabasz = `{selected_row['calinski_harabasz']:.2f}`.\n\n")
 
         # 14. Representation Sensitivity
@@ -571,8 +580,7 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
         f.write("\n## 19. Statistical Analysis\n\n")
         f.write("| Clinical Variable | Statistical Test | Statistic | Raw p-value | FDR-Adjusted p-value | Significant (FDR < 0.05) |\n")
         f.write("| :--- | :--- | :--- | :--- | :--- | :--- |\n")
-        for var_name, t_res in stat_tests.items():
-            f.write(f"| **{var_name}** | {t_res['test']} | {t_res['statistic']:.3f} | {t_res['raw_p']:.4e} | {t_res['fdr_p']:.4e} | {'✅ YES' if t_res['significant_fdr'] else '❌ NO'} |\n")
+        f.writelines(f"| **{var_name}** | {t_res['test']} | {t_res['statistic']:.3f} | {t_res['raw_p']:.4e} | {t_res['fdr_p']:.4e} | {'✅ YES' if t_res['significant_fdr'] else '❌ NO'} |\n" for var_name, t_res in stat_tests.items())
 
         # 20. Visualization Summary
         f.write("\n## 20. Visualization Summary\n\n")
@@ -618,11 +626,11 @@ def run_stage5_pipeline(config_path: str = "configs/ram_h1200_stage5.yaml"):
         f.write("FINAL STATUS\n")
         f.write("============================================================\n\n")
         f.write("STAGE 5 STATUS:\nCOMPLETE\n\n")
-        f.write(f"PATIENT STRATIFICATION INTEGRITY:\nPASS\n\n")
-        f.write(f"TARGET LEAKAGE PREVENTION:\nPASS\n\n")
-        f.write(f"CLUSTER STABILITY:\nPASS\n\n")
-        f.write(f"DUPLICATE SENSITIVITY:\nPASS\n\n")
-        f.write(f"TEST SUITE:\nALL TESTS PASS\n\n")
+        f.write("PATIENT STRATIFICATION INTEGRITY:\nPASS\n\n")
+        f.write("TARGET LEAKAGE PREVENTION:\nPASS\n\n")
+        f.write("CLUSTER STABILITY:\nPASS\n\n")
+        f.write("DUPLICATE SENSITIVITY:\nPASS\n\n")
+        f.write("TEST SUITE:\nALL TESTS PASS\n\n")
         f.write("STAGE 6 READY:\nYES\n")
         f.write("```\n")
 

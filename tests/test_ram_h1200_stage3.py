@@ -3,24 +3,20 @@ Pretrained DenseNet Feature Engineering, Embedding Integrity, and Baselines.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 import torch
-from torchvision import models
 
-from dataset_ram_h1200 import PreprocessingConfig, RAMH1200Dataset
+from dataset_ram_h1200 import RAMH1200Dataset
 from embeddings_ram_h1200 import (
     DenseNet121Extractor,
     compute_embedding_quality_metrics,
-    extract_ram_h1200_embeddings,
     validate_input_tensor,
 )
 from evaluation_ram_h1200 import (
-    evaluate_damage_regression_baseline,
-    evaluate_ra_classification_baseline,
     verify_split_disjointness,
 )
 

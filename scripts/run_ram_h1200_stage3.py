@@ -6,18 +6,18 @@ from __future__ import annotations
 import datetime
 import json
 import logging
-import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from sklearn.decomposition import PCA
 import torch
 import torchvision
+from sklearn.decomposition import PCA
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -27,7 +27,6 @@ from embeddings_ram_h1200 import (
     DenseNet121Extractor,
     compute_embedding_quality_metrics,
     extract_ram_h1200_embeddings,
-    validate_input_tensor,
 )
 from evaluation_ram_h1200 import run_all_image_baselines
 
@@ -92,7 +91,7 @@ def run_stage3_pipeline():
         "stage": "Stage 3 - Pretrained DenseNet Feature Engineering & Real Image Embeddings",
         "dataset": {
             "name": "RAM-H1200",
-            "total_images": int(len(dataset)),
+            "total_images": len(dataset),
             "total_patients": int(dataset.df["patient_id"].nunique()),
             "split_type": "patient_disjoint",
             "use_mock_data": False,
@@ -112,7 +111,7 @@ def run_stage3_pipeline():
             "numpy_version": np.__version__,
             "device": "cpu",
             "random_seed": 42,
-            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
         },
         "preprocessing": prep_cfg.to_dict(),
         "artifacts": {

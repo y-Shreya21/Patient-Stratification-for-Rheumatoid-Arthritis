@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
-from PIL import Image
+
 import pandas as pd
 import pytest
 import torch
+from PIL import Image
 
 from dataset_ram_h1200 import (
     BE_16_JOINTS,
@@ -154,9 +154,9 @@ def test_ram_h1200_corrupted_image_handling(tmp_path):
     corrupt_file = tmp_path / "corrupt.bmp"
     corrupt_file.write_bytes(b"NOT_A_VALID_BMP_HEADER_DATA")
     
-    with pytest.raises(Exception):
-        with Image.open(corrupt_file) as im:
-            im.verify()
+    with pytest.raises((IOError, SyntaxError, Image.UnidentifiedImageError)), Image.open(corrupt_file) as im:
+        im.verify()
+
 
 
 def test_ram_h1200_stage2_artifacts_exist():

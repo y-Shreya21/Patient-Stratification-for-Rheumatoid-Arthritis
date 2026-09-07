@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy.stats import chi2_contingency, fisher_exact, norm, rankdata
+from scipy.stats import chi2_contingency, norm, rankdata
 
 logger = logging.getLogger("statistical_validation")
 

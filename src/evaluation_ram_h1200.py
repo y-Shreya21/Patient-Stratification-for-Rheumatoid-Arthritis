@@ -12,16 +12,16 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
-from sklearn.linear_model import LogisticRegression, Ridge, RidgeClassifier
+from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
+    confusion_matrix,
     f1_score,
     mean_absolute_error,
     mean_squared_error,
     r2_score,
     roc_auc_score,
-    confusion_matrix,
 )
 
 logger = logging.getLogger("patient_stratification")
@@ -63,11 +63,11 @@ def evaluate_ra_classification_baseline(
     results = {
         "task": "RA vs Control Binary Classification",
         "model": "LogisticRegression(class_weight=balanced)",
-        "train_samples": int(len(y_train)),
+        "train_samples": len(y_train),
         "train_patients": int(manifest_df.loc[train_mask, "patient_id"].nunique()),
-        "val_samples": int(len(y_val)),
+        "val_samples": len(y_val),
         "val_patients": int(manifest_df.loc[val_mask, "patient_id"].nunique()),
-        "test_samples": int(len(y_test)),
+        "test_samples": len(y_test),
         "test_patients": int(manifest_df.loc[test_mask, "patient_id"].nunique()),
         "splits": {},
     }
@@ -121,11 +121,11 @@ def evaluate_damage_regression_baseline(
         "task": f"Joint Damage Score Prediction ({target_col})",
         "target": target_col,
         "model": f"Ridge(alpha={alpha})",
-        "train_samples": int(len(y_train)),
+        "train_samples": len(y_train),
         "train_patients": int(manifest_df.loc[train_mask, "patient_id"].nunique()),
-        "val_samples": int(len(y_val)),
+        "val_samples": len(y_val),
         "val_patients": int(manifest_df.loc[val_mask, "patient_id"].nunique()),
-        "test_samples": int(len(y_test)),
+        "test_samples": len(y_test),
         "test_patients": int(manifest_df.loc[test_mask, "patient_id"].nunique()),
         "splits": {},
     }
@@ -135,8 +135,9 @@ def evaluate_damage_regression_baseline(
         mae = float(mean_absolute_error(y, y_pred))
         rmse = float(np.sqrt(mean_squared_error(y, y_pred)))
         r2 = float(r2_score(y, y_pred))
-        rho, p_val = spearmanr(y, y_pred)
+        rho, _ = spearmanr(y, y_pred)
         rho_val = float(rho) if not np.isnan(rho) else 0.0
+
 
         results["splits"][split_name] = {
             "mae": mae,

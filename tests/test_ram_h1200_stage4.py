@@ -4,6 +4,7 @@ Patient-Level Representation, Embedding Aggregation, Split Integrity & Robustnes
 from __future__ import annotations
 
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -12,16 +13,10 @@ from sklearn.linear_model import Ridge
 
 from patient_embeddings_ram_h1200 import (
     aggregate_patient_embeddings,
-    build_patient_manifest,
-    check_patient_embedding_integrity,
-    compute_patient_distribution,
-    compute_robustness_metrics,
     validate_stage4_inputs,
 )
 from patient_evaluation_ram_h1200 import (
     evaluate_patient_damage_regression,
-    evaluate_patient_ra_classification,
-    run_all_patient_baselines,
     verify_patient_split_disjointness,
 )
 
@@ -270,10 +265,9 @@ def test_no_mock_fallback_enforcement():
 def test_baseline_models_train_only_on_training_patients(patient_manifest, patient_mean_primary):
     """Test 20: Probe models fit strictly on train split and do not leak val/test."""
     train_mask = (patient_manifest["split"] == "train").values
-    val_mask = (patient_manifest["split"] == "val").values
-    test_mask = (patient_manifest["split"] == "test").values
 
     X_train, y_train = patient_mean_primary[train_mask], patient_manifest.loc[train_mask, "total_svdh"].values
+
     reg = Ridge(alpha=10.0, random_state=42)
     reg.fit(X_train, y_train)
 

@@ -18,12 +18,12 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
+    confusion_matrix,
     f1_score,
     mean_absolute_error,
     mean_squared_error,
     r2_score,
     roc_auc_score,
-    confusion_matrix,
 )
 
 logger = logging.getLogger("patient_stratification")
@@ -72,9 +72,9 @@ def evaluate_patient_ra_classification(
     results = {
         "task": "RA vs Control Patient Classification",
         "model": "LogisticRegression(class_weight=balanced)",
-        "train_patients": int(len(y_train)),
-        "val_patients": int(len(y_val)),
-        "test_patients": int(len(y_test)),
+        "train_patients": len(y_train),
+        "val_patients": len(y_val),
+        "test_patients": len(y_test),
         "train_class_counts": pd.Series(y_train).value_counts().to_dict(),
         "val_class_counts": pd.Series(y_val).value_counts().to_dict(),
         "test_class_counts": pd.Series(y_test).value_counts().to_dict(),
@@ -133,9 +133,9 @@ def evaluate_patient_damage_regression(
         "task": f"Patient Joint Damage Prediction ({target_col})",
         "target": target_col,
         "model": f"Ridge(alpha={alpha})",
-        "train_patients": int(len(y_train)),
-        "val_patients": int(len(y_val)),
-        "test_patients": int(len(y_test)),
+        "train_patients": len(y_train),
+        "val_patients": len(y_val),
+        "test_patients": len(y_test),
         "splits": {},
     }
 
@@ -144,8 +144,9 @@ def evaluate_patient_damage_regression(
         mae = float(mean_absolute_error(y, y_pred))
         rmse = float(np.sqrt(mean_squared_error(y, y_pred)))
         r2 = float(r2_score(y, y_pred))
-        rho, p_val = spearmanr(y, y_pred)
+        rho, _ = spearmanr(y, y_pred)
         rho_val = float(rho) if not np.isnan(rho) else 0.0
+
 
         results["splits"][split_name] = {
             "mae": mae,
@@ -181,7 +182,7 @@ def run_all_patient_baselines(
     return {
         "method_name": method_name,
         "embedding_dim": int(patient_embeddings.shape[1]),
-        "n_patients": int(len(patient_manifest)),
+        "n_patients": len(patient_manifest),
         "tasks": {
             "ra_classification": ra_res,
             "total_svdh_regression": svdh_res,

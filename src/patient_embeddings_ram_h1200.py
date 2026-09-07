@@ -98,7 +98,7 @@ def compute_patient_distribution(image_manifest_df: pd.DataFrame) -> dict[str, A
     Returns:
         Dictionary of distribution metrics, percentiles, and split breakdowns.
     """
-    total_images = int(len(image_manifest_df))
+    total_images = len(image_manifest_df)
     unique_patients = int(image_manifest_df["patient_id"].nunique())
 
     # Patient-level grouping
@@ -122,7 +122,7 @@ def compute_patient_distribution(image_manifest_df: pd.DataFrame) -> dict[str, A
         sub = image_manifest_df[image_manifest_df["split"] == split_name]
         sub_counts = sub.groupby("patient_id").size()
         split_summary[split_name] = {
-            "total_images": int(len(sub)),
+            "total_images": len(sub),
             "unique_patients": int(sub["patient_id"].nunique()),
             "min_images_per_patient": int(sub_counts.min()) if len(sub_counts) > 0 else 0,
             "max_images_per_patient": int(sub_counts.max()) if len(sub_counts) > 0 else 0,

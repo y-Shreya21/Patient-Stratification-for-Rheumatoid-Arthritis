@@ -5,24 +5,20 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
 
+from cluster_evaluation_ram_h1200 import (
+    evaluate_candidate_k_grid,
+)
 from clustering_ram_h1200 import (
     HierarchicalClusterer,
-    KMeansClusterer,
-    fit_predict_clusters,
-)
-from cluster_evaluation_ram_h1200 import (
-    compute_clustering_stability,
-    compute_internal_cluster_metrics,
-    evaluate_candidate_k_grid,
 )
 from patient_stratification_ram_h1200 import (
     assert_no_target_leakage,
-    fdr_correction,
     fit_train_only_preprocessors,
     profile_clusters_clinically,
     transform_features,
@@ -191,7 +187,7 @@ def test_stage5_clinical_profiling_and_fdr(stage4_patient_manifest, stage4_mean_
     assert "is_ra" in test_results
 
     # Verify FDR p-values are valid probabilities
-    for var, res in test_results.items():
+    for res in test_results.values():
         assert 0.0 <= res["fdr_p"] <= 1.0
         assert 0.0 <= res["raw_p"] <= 1.0
 

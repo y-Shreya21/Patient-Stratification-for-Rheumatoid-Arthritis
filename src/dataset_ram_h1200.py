@@ -8,16 +8,15 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-import numpy as np
 import pandas as pd
-from PIL import Image
 import torch
-from torch.utils.data import Dataset
 import torchvision.transforms as T
-import torchvision.transforms.functional as F
+from PIL import Image
+from torch.utils.data import Dataset
 
 logger = logging.getLogger("patient_stratification")
 

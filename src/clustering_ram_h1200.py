@@ -8,11 +8,9 @@ Implements modular, reproducible clustering methods:
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 import numpy as np
 from sklearn.cluster import AgglomerativeClustering, KMeans
-from sklearn.metrics.pairwise import pairwise_distances
 
 logger = logging.getLogger("patient_stratification")
 

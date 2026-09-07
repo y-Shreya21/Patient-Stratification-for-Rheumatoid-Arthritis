@@ -1,7 +1,5 @@
 """Unit tests for mixed-data clustering using K-Prototypes."""
 
-import numpy as np
-import pandas as pd
 from clustering import run_kprototypes
 from data_loader import generate_synthetic_clinical_data
 from preprocessing import ClinicalPreprocessingPipeline
@@ -17,7 +15,7 @@ def test_run_kprototypes():
     pipeline = ClinicalPreprocessingPipeline(normalize=True)
     df_prep = pipeline.fit_transform(df_raw)
 
-    kproto, clusters, X_cols = run_kprototypes(
+    _kproto, clusters, X_cols = run_kprototypes(
         df_preprocessed=df_prep,
         numerical_cols=numerical_cols,
         categorical_cols=categorical_cols,
@@ -26,6 +24,7 @@ def test_run_kprototypes():
         n_init=2,
         seed=42,
     )
+
 
     assert len(clusters) == 25
     assert set(clusters) == {1, 2}

@@ -1,7 +1,5 @@
 """Unit tests for the data loader and clinical synthetic cohort generator."""
 
-import os
-import pandas as pd
 from data_loader import generate_synthetic_clinical_data, load_patient_data
 
 

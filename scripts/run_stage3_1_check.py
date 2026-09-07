@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from PIL import Image
@@ -129,9 +130,12 @@ def run_stage3_1():
         im2 = np.array(Image.open(p2))
         pixel_equal = bool(np.array_equal(im1, im2))
 
-        h1 = hashlib.md5(open(p1, "rb").read()).hexdigest()
-        h2 = hashlib.md5(open(p2, "rb").read()).hexdigest()
+        with open(p1, "rb") as f1:
+            h1 = hashlib.md5(f1.read(), usedforsecurity=False).hexdigest()
+        with open(p2, "rb") as f2:
+            h2 = hashlib.md5(f2.read(), usedforsecurity=False).hexdigest()
         md5_equal = bool(h1 == h2)
+
 
         cos_sim = float(np.dot(emb1, emb2) / (np.linalg.norm(emb1) * np.linalg.norm(emb2)))
         l2_diff = float(np.linalg.norm(emb1 - emb2))

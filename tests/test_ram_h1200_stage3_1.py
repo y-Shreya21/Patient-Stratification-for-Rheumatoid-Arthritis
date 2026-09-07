@@ -3,14 +3,10 @@ Authoritative Patient Count, Duplicate Detection, and Cross-Patient/Cross-Split 
 """
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
-import numpy as np
+
 import pandas as pd
 import pytest
-from PIL import Image
-
-from dataset_ram_h1200 import RAMH1200Dataset
 
 
 def test_authoritative_patient_count():
@@ -20,7 +16,8 @@ def test_authoritative_patient_count():
     
     man = pd.read_csv(man_path)
     assert len(man) == 1200, f"Expected 1200 images, got {len(man)}"
-    assert man["patient_id"].nunique() == 218, f"Authoritative patient count must be 218, got {man[patient_id].nunique()}"
+    assert man["patient_id"].nunique() == 218, f"Authoritative patient count must be 218, got {man['patient_id'].nunique()}"
+
     
     counts = man["patient_id"].value_counts()
     assert counts.min() == 1

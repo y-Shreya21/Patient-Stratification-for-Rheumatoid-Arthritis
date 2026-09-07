@@ -62,7 +62,10 @@ def gower_distance_matrix(df: pd.DataFrame, feature_types: dict[str, str]) -> np
         parts.append(D_bin)
     if cat_cols:
         parts.append(D_cat)
-        
+
+    if not parts:
+        return np.zeros((n, n), dtype=float)
+
     D = np.zeros_like(parts[0])
     for p in parts:
         D += p

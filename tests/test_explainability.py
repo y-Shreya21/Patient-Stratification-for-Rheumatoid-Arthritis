@@ -1,6 +1,7 @@
 """Unit tests for the patient cluster explainability module."""
 
 import pandas as pd
+
 from explainability import explain_patient_assignment
 
 
